@@ -9,6 +9,8 @@ pinned: false
 
 <div align="center">
 
+<img src="./bc_editor_web/static/images/cat.png" alt="Battle Cats Web Editor Logo" width="220" />
+
 # Battle Cats Web Editor
 
 **免安裝、免越獄的《貓咪大戰爭》網頁版存檔修改與備份工具**

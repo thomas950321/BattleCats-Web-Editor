@@ -330,16 +330,21 @@ document.addEventListener('DOMContentLoaded', () => {
 
                 document.getElementById('inquiryCodeDisplay').textContent = `ID: ${saveData.inquiry_code || 'N/A'}`;
                 const banBadge = document.getElementById('banStatusBadge');
-                banBadge.style.display = 'inline-block';
+                banBadge.style.display = 'inline-flex';
                 if (saveData.banned) {
-                    banBadge.style.color = '#ff4d4f';
-                    banBadge.style.background = '#fff1f0';
-                    banBadge.style.border = '1px solid #ffa39e';
+                    banBadge.style.color = '#991B1B';
+                    banBadge.style.background = '#FDEDEC';
+                    banBadge.style.border = '2px solid #E74C3C';
                     banBadge.textContent = '帳號已有封號標記 (本次儲存將自動為您解除)';
+                } else if (saveData.show_ban_message) {
+                    banBadge.style.color = '#B7791F';
+                    banBadge.style.background = '#FEF9E7';
+                    banBadge.style.border = '2px solid #F39C12';
+                    banBadge.textContent = '帳號顯示封鎖警告 (Warning)';
                 } else {
-                    banBadge.style.color = '#389e0d';
-                    banBadge.style.background = '#f6ffed';
-                    banBadge.style.border = '1px solid #b7eb8f';
+                    banBadge.style.color = '#1B5E20';
+                    banBadge.style.background = '#E8F8F0';
+                    banBadge.style.border = '2px solid #2ECC71';
                     banBadge.textContent = '帳號狀態安全 (無異常標記)';
                 }
 
@@ -484,9 +489,9 @@ document.addEventListener('DOMContentLoaded', () => {
                 const succeeded = patchData.unlock_results.filter(r => r.ok);
                 if (failed.length > 0) {
                     const failMsgs = failed.map(r => `・${r.id}：${r.msg}`).join('\n');
-                    showNotification(`⚠ ${succeeded.length} 隻解鎖成功，${failed.length} 隻失敗：\n${failMsgs}`, 'warn');
+                    showNotification(`${succeeded.length} 隻解鎖成功，${failed.length} 隻失敗：\n${failMsgs}`, 'warn');
                 } else if (succeeded.length > 0) {
-                    showNotification(`✓ ${succeeded.length} 隻貓咪全部解鎖成功！`, 'success');
+                    showNotification(`${succeeded.length} 隻貓咪全部解鎖成功！`, 'success');
                 }
             }
 
@@ -520,59 +525,91 @@ document.addEventListener('DOMContentLoaded', () => {
         }
     });
 
-    // 不提供本地代碼找回功能，避免在瀏覽器儲存高敏感認證資料。
-    document.getElementById('btnRecoverLastCode').addEventListener('click', () => {
-        showNotification('為安全起見，網站不會在瀏覽器保存上次代碼。', 'warn');
-    });
+    const btnRecover = document.getElementById('btnRecoverLastCode');
+    if (btnRecover) {
+        btnRecover.addEventListener('click', () => {
+            showNotification('為安全起見，網站不會在瀏覽器保存上次代碼。', 'warn');
+        });
+    }
 
 
 
 
     // --- 歷史存檔資料庫 (後台) 功能 ---
-    const navEditor = document.getElementById('nav-editor');
-    const navAdmin = document.getElementById('nav-admin');
     const adminPanel = document.getElementById('admin-panel');
+    const headerLogo = document.querySelector('.header-logo');
+    const btnExitAdmin = document.getElementById('btnExitAdmin');
 
-    if (navEditor && navAdmin && adminPanel) {
-        navEditor.addEventListener('click', () => {
-            navEditor.classList.add('active');
-            navAdmin.classList.remove('active');
-            adminPanel.classList.add('hidden');
-            if (sessionToken) {
-                dashboard.classList.remove('hidden');
-            } else {
-                loginPanel.classList.remove('hidden');
+    function closeAdminPanel() {
+        if (!adminPanel) return;
+        adminPanel.classList.add('hidden');
+        if (sessionToken) {
+            dashboard.classList.remove('hidden');
+        } else {
+            loginPanel.classList.remove('hidden');
+        }
+        resultPanel.classList.add('hidden');
+    }
+
+    if (btnExitAdmin) {
+        btnExitAdmin.addEventListener('click', closeAdminPanel);
+    }
+
+    if (headerLogo && adminPanel) {
+        let pressTimer = null;
+        let isPressing = false;
+
+        const cancelPress = () => {
+            if (pressTimer) {
+                clearTimeout(pressTimer);
+                pressTimer = null;
             }
-            resultPanel.classList.add('hidden');
-        });
+            if (isPressing) {
+                isPressing = false;
+                headerLogo.classList.remove('logo-pressing');
+            }
+        };
 
-        navAdmin.addEventListener('click', async () => {
-            let pwd = adminPassword;
-            if (!pwd) {
-                pwd = prompt("請輸入密碼以進入更多進階功能：");
-                if (pwd === null) {
-                    return;
+        const startPress = (e) => {
+            // 僅響應滑鼠主鍵或觸控
+            if (e.button !== undefined && e.button !== 0) return;
+            cancelPress();
+            isPressing = true;
+            headerLogo.classList.add('logo-pressing');
+
+            pressTimer = setTimeout(async () => {
+                cancelPress();
+                let pwd = adminPassword;
+                if (!pwd) {
+                    pwd = prompt("請輸入管理員密碼以進入後台：");
+                    if (pwd === null) {
+                        return;
+                    }
+                    if (!pwd.trim()) {
+                        alert("密碼不能為空！");
+                        return;
+                    }
+                    adminPassword = pwd.trim();
                 }
-                if (!pwd.trim()) {
-                    alert("密碼不能為空！");
-                    return;
-                }
-                pwd = pwd.trim();
-                adminPassword = pwd;
-            }
 
-            const status = await fetchHistory();
-            if (status === 'success' || status === 'db_error') {
-                navAdmin.classList.add('active');
-                navEditor.classList.remove('active');
-                loginPanel.classList.add('hidden');
-                dashboard.classList.add('hidden');
-                resultPanel.classList.add('hidden');
-                adminPanel.classList.remove('hidden');
-            } else if (status === 'auth_error') {
-                adminPassword = null;
-            }
-        });
+                const status = await fetchHistory();
+                if (status === 'success' || status === 'db_error') {
+                    loginPanel.classList.add('hidden');
+                    dashboard.classList.add('hidden');
+                    resultPanel.classList.add('hidden');
+                    adminPanel.classList.remove('hidden');
+                    showNotification('已進入後台管理', 'success');
+                } else if (status === 'auth_error') {
+                    adminPassword = null;
+                }
+            }, 5000);
+        };
+
+        headerLogo.addEventListener('pointerdown', startPress);
+        headerLogo.addEventListener('pointerup', cancelPress);
+        headerLogo.addEventListener('pointercancel', cancelPress);
+        headerLogo.addEventListener('pointerleave', cancelPress);
+        headerLogo.addEventListener('contextmenu', (e) => e.preventDefault());
     }
 
     async function fetchHistory() {
@@ -586,10 +623,10 @@ document.addEventListener('DOMContentLoaded', () => {
                     'X-Admin-Password': adminPassword || ''
                 }
             });
-            if (res.status === 401) {
+            if (res.status === 401 || res.status === 403) {
                 adminPassword = null;
                 showNotification('管理員密碼錯誤，請重新確認', 'error');
-                navEditor.click();
+                closeAdminPanel();
                 return 'auth_error';
             }
             const data = await res.json();
@@ -850,6 +887,104 @@ document.addEventListener('DOMContentLoaded', () => {
                 }
             });
         });
+    }
+
+
+    
+    // 頂部 Languages 網頁語言切換 (切換整個網頁翻譯，不影響帳號地區)
+    const langWrap = document.getElementById('langDropdownWrap');
+    const langBtn = document.getElementById('langToggleBtn');
+    const langMenu = document.getElementById('langMenu');
+
+    // 表單內遊戲帳號地區切換 (只變更連線伺服器地區，不影響網頁語言)
+    const formLangWrap = document.getElementById('formLangWrap');
+    const formLangBtn = document.getElementById('formLangBtn');
+    const formLangMenu = document.getElementById('formLangMenu');
+    const formLangName = document.getElementById('formLangName');
+    const formLangCode = document.getElementById('formLangCode');
+    const countrySelect = document.getElementById('countryCode');
+
+    function updateFormRegionDisplay(code) {
+        const curLang = (window.getCurrentWebLang && window.getCurrentWebLang()) || 'tw';
+        const dict = (window.I18N && window.I18N[curLang]) || {};
+        const regName = (dict.regions && dict.regions[code]) || code.toUpperCase();
+        if (formLangName) formLangName.innerText = regName;
+        if (formLangCode) formLangCode.innerText = code.toUpperCase();
+
+        if (formLangMenu) {
+            formLangMenu.querySelectorAll('.form-lang-item').forEach(i => {
+                i.classList.toggle('active', i.getAttribute('data-code') === code);
+            });
+        }
+    }
+
+    // 1. 頂部 Languages 選單：切換全站網頁語言 (i18n)
+    if (langBtn && langWrap && langMenu) {
+        langBtn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            if (formLangWrap) formLangWrap.classList.remove('open');
+            const isOpen = langWrap.classList.toggle('open');
+            langBtn.setAttribute('aria-expanded', isOpen);
+        });
+
+        langMenu.querySelectorAll('.lang-menu-item').forEach(item => {
+            item.addEventListener('click', () => {
+                const code = item.getAttribute('data-code');
+                if (window.setWebLanguage) {
+                    window.setWebLanguage(code);
+                }
+                langWrap.classList.remove('open');
+                langBtn.setAttribute('aria-expanded', 'false');
+                showNotification(window.t ? window.t('toast_lang_switched') : `已切換語言: ${code}`);
+            });
+        });
+    }
+
+    // 2. 表單內自訂地區選單：僅切換遊戲存檔伺服器地區
+    if (formLangBtn && formLangWrap && formLangMenu) {
+        formLangBtn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            if (langWrap) langWrap.classList.remove('open');
+            const isOpen = formLangWrap.classList.toggle('open');
+            formLangBtn.setAttribute('aria-expanded', isOpen);
+        });
+
+        formLangMenu.querySelectorAll('.form-lang-item').forEach(item => {
+            item.addEventListener('click', () => {
+                const code = item.getAttribute('data-code');
+                if (countrySelect) {
+                    countrySelect.value = code;
+                    countrySelect.dispatchEvent(new Event('change'));
+                }
+                updateFormRegionDisplay(code);
+                formLangWrap.classList.remove('open');
+                formLangBtn.setAttribute('aria-expanded', 'false');
+                const curLang = (window.getCurrentWebLang && window.getCurrentWebLang()) || 'tw';
+                const dict = (window.I18N && window.I18N[curLang]) || {};
+                const regName = (dict.regions && dict.regions[code]) || code.toUpperCase();
+                showNotification((window.t ? window.t('toast_region_selected') : '已選擇遊戲地區: ') + regName);
+            });
+        });
+    }
+
+    // 點擊外部關閉所有選單
+    document.addEventListener('click', (e) => {
+        if (langWrap && !langWrap.contains(e.target)) {
+            langWrap.classList.remove('open');
+            if (langBtn) langBtn.setAttribute('aria-expanded', 'false');
+        }
+        if (formLangWrap && !formLangWrap.contains(e.target)) {
+            formLangWrap.classList.remove('open');
+            if (formLangBtn) formLangBtn.setAttribute('aria-expanded', 'false');
+        }
+    });
+
+    if (countrySelect) {
+        countrySelect.addEventListener('change', () => {
+            updateFormRegionDisplay(countrySelect.value);
+        });
+        // Initial sync
+        updateFormRegionDisplay(countrySelect.value || 'tw');
     }
 
 });

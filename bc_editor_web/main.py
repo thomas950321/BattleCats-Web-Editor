@@ -24,11 +24,14 @@ if src_path not in sys.path:
 
 from bcsfe import core
 
-EDITOR_PASSWORD = os.environ.get("EDITOR_PASSWORD")
+# EDITOR_PASSWORD = os.environ.get("EDITOR_PASSWORD")
 ADMIN_PASSWORD = os.environ.get("ADMIN_PASSWORD")
 
-if not EDITOR_PASSWORD or not ADMIN_PASSWORD:
-    raise RuntimeError("EDITOR_PASSWORD and ADMIN_PASSWORD must be configured")
+# 修改頁密碼機制暫時註解，僅保留歷史存檔/後台管理密碼
+# if not EDITOR_PASSWORD or not ADMIN_PASSWORD:
+#     raise RuntimeError("EDITOR_PASSWORD and ADMIN_PASSWORD must be configured")
+if not ADMIN_PASSWORD:
+    raise RuntimeError("ADMIN_PASSWORD must be configured")
 
 def verify_admin_password(x_admin_password: Optional[str] = Header(None)):
     if not x_admin_password or x_admin_password != ADMIN_PASSWORD:
@@ -112,10 +115,19 @@ app.mount("/static", StaticFiles(directory=static_path), name="static")
 async def root():
     return FileResponse(os.path.join(static_path, "index.html"))
 
+@app.get("/robots.txt", include_in_schema=False)
+async def robots_txt():
+    return FileResponse(os.path.join(static_path, "robots.txt"), media_type="text/plain")
+
+@app.get("/sitemap.xml", include_in_schema=False)
+async def sitemap_xml():
+    return FileResponse(os.path.join(static_path, "sitemap.xml"), media_type="application/xml")
+
 @app.post("/login")
 async def login(credentials: SaveLogin, x_editor_password: Optional[str] = Header(None)):
-    if not x_editor_password or x_editor_password != EDITOR_PASSWORD:
-        raise HTTPException(status_code=401, detail="密碼錯誤，拒絕存取")
+    # 修改頁密碼機制暫時註解
+    # if not x_editor_password or x_editor_password != EDITOR_PASSWORD:
+    #     raise HTTPException(status_code=401, detail="密碼錯誤，拒絕存取")
     session_id = session_manager.create()
     svc = session_manager.get(session_id)
     success, message = await svc.login_and_fetch(

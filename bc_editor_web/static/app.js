@@ -229,6 +229,8 @@ document.addEventListener('DOMContentLoaded', () => {
 
     // 登入讀取
     btnLogin.addEventListener('click', async () => {
+        // 修改頁密碼機制（暫時註解）
+        /*
         let pwd = editorPassword;
         if (!pwd) {
             pwd = prompt("請輸入密碼以進行帳號登入與修改：");
@@ -241,6 +243,7 @@ document.addEventListener('DOMContentLoaded', () => {
             }
             pwd = pwd.trim();
         }
+        */
 
         btnLogin.disabled = true;
         btnLogin.textContent = '讀取中...';
@@ -263,22 +266,24 @@ document.addEventListener('DOMContentLoaded', () => {
             const response = await fetch('/login', {
                 method: 'POST',
                 headers: { 
-                    'Content-Type': 'application/json',
-                    'X-Editor-Password': pwd
+                    'Content-Type': 'application/json'
+                    // 'X-Editor-Password': pwd
                 },
                 body: JSON.stringify(payload)
             });
 
+            /*
             if (response.status === 401) {
                 editorPassword = null;
                 showNotification('密碼錯誤，請重新確認', 'error');
                 return;
             }
+            */
 
             const result = await response.json();
 
             if (result.status === 'success') {
-                editorPassword = pwd;
+                // editorPassword = pwd;
                 sessionToken = result.session_token;
                 showNotification('存檔讀取成功！');
                 loginPanel.classList.add('hidden');

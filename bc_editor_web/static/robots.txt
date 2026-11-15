@@ -1,0 +1,6 @@
+User-agent: *
+Allow: /
+Disallow: /admin/
+Disallow: /save/
+
+Sitemap: https://thomas950321-thomas0321.hf.space/sitemap.xml

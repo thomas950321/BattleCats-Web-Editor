@@ -3,12 +3,12 @@ from dotenv import load_dotenv
 load_dotenv()
 
 from typing import Optional
-from fastapi import FastAPI, HTTPException, Request, Header, Depends
+from fastapi import FastAPI, HTTPException, Request, Header, Depends, UploadFile, File
 from fastapi.responses import JSONResponse, FileResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.middleware.cors import CORSMiddleware
 # pyrefly: ignore [missing-import]
-from bc_editor_web.models import SaveLogin, SavePatchRequest, TransplantRequest, RestoreRequest
+from bc_editor_web.models import SaveLogin, SavePatchRequest, TransplantRequest, RestoreRequest, CarouselUpdateRequest, NewsUpdateRequest
 # pyrefly: ignore [missing-import]
 from bc_editor_web.service import session_manager, BCSFE_Service
 from bc_editor_web import scanner
@@ -277,6 +277,74 @@ async def delete_record(record_id: int):
         return {"status": "success", "message": "紀錄已刪除"}
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"刪除紀錄失敗 (資料庫錯誤): {str(e)}")
+
+
+# --- 首頁活動輪播圖 (Carousel) API ---
+
+@app.get("/api/carousel")
+async def get_public_carousel(active_only: bool = True):
+    from bc_editor_web.carousel import get_carousel_slides
+    slides = get_carousel_slides(active_only=active_only)
+    return {"status": "success", "slides": slides}
+
+@app.get("/admin/carousel", dependencies=[Depends(verify_admin_password)])
+async def get_admin_carousel():
+    from bc_editor_web.carousel import get_carousel_slides
+    slides = get_carousel_slides(active_only=False)
+    return {"status": "success", "slides": slides}
+
+@app.post("/admin/carousel", dependencies=[Depends(verify_admin_password)])
+async def update_admin_carousel(req: CarouselUpdateRequest):
+    from bc_editor_web.carousel import save_carousel_slides
+    slides_dict = [s.model_dump() for s in req.slides]
+    saved = save_carousel_slides(slides_dict)
+    return {"status": "success", "slides": saved}
+
+@app.post("/admin/carousel/reset", dependencies=[Depends(verify_admin_password)])
+async def reset_admin_carousel():
+    from bc_editor_web.carousel import reset_carousel_slides
+    slides = reset_carousel_slides()
+    return {"status": "success", "slides": slides}
+
+@app.post("/admin/carousel/upload", dependencies=[Depends(verify_admin_password)])
+async def upload_carousel_image(file: UploadFile = File(...)):
+    from bc_editor_web.carousel import save_uploaded_image
+    try:
+        content = await file.read()
+        url = save_uploaded_image(file.filename, content)
+        return {"status": "success", "url": url}
+    except ValueError as ve:
+        raise HTTPException(status_code=400, detail=str(ve))
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"上傳圖片失敗: {str(e)}")
+
+
+# --- 即時活動消息 (News) API ---
+
+@app.get("/api/news")
+async def get_public_news(active_only: bool = True):
+    from bc_editor_web.news import get_news_list
+    items = get_news_list(active_only=active_only)
+    return {"status": "success", "news": items}
+
+@app.get("/admin/news", dependencies=[Depends(verify_admin_password)])
+async def get_admin_news():
+    from bc_editor_web.news import get_news_list
+    items = get_news_list(active_only=False)
+    return {"status": "success", "news": items}
+
+@app.post("/admin/news", dependencies=[Depends(verify_admin_password)])
+async def update_admin_news(req: NewsUpdateRequest):
+    from bc_editor_web.news import save_news_list
+    items_dict = [item.model_dump() for item in req.items]
+    saved = save_news_list(items_dict)
+    return {"status": "success", "news": saved}
+
+@app.post("/admin/news/reset", dependencies=[Depends(verify_admin_password)])
+async def reset_admin_news():
+    from bc_editor_web.news import reset_news_list
+    items = reset_news_list()
+    return {"status": "success", "news": items}
 
 
 if __name__ == "__main__":

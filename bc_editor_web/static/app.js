@@ -13,7 +13,9 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     // 元素引用
+    const heroSection = document.getElementById('hero-activity-section');
     const loginPanel = document.getElementById('login-panel');
+    const btnBackToHero = document.getElementById('btnBackToHero');
     const dashboard = document.getElementById('dashboard');
     const resultPanel = document.getElementById('result-panel');
     const btnLogin = document.getElementById('btnLogin');
@@ -286,6 +288,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 // editorPassword = pwd;
                 sessionToken = result.session_token;
                 showNotification('存檔讀取成功！');
+                if (heroSection) heroSection.classList.add('hidden');
                 loginPanel.classList.add('hidden');
                 dashboard.classList.remove('hidden');
 
@@ -545,8 +548,14 @@ document.addEventListener('DOMContentLoaded', () => {
         adminPanel.classList.add('hidden');
         if (sessionToken) {
             dashboard.classList.remove('hidden');
+            if (heroSection) heroSection.classList.add('hidden');
         } else {
-            loginPanel.classList.remove('hidden');
+            if (heroSection) {
+                heroSection.classList.remove('hidden');
+                if (loginPanel) loginPanel.classList.add('hidden');
+            } else if (loginPanel) {
+                loginPanel.classList.remove('hidden');
+            }
         }
         resultPanel.classList.add('hidden');
     }
@@ -558,6 +567,7 @@ document.addEventListener('DOMContentLoaded', () => {
     if (headerLogo && adminPanel) {
         let pressTimer = null;
         let isPressing = false;
+        let wasLongPress = false;
 
         const cancelPress = () => {
             if (pressTimer) {
@@ -579,6 +589,8 @@ document.addEventListener('DOMContentLoaded', () => {
 
             pressTimer = setTimeout(async () => {
                 cancelPress();
+                wasLongPress = true;
+                setTimeout(() => { wasLongPress = false; }, 800);
                 let pwd = adminPassword;
                 if (!pwd) {
                     pwd = prompt("請輸入管理員密碼以進入後台：");
@@ -594,6 +606,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
                 const status = await fetchHistory();
                 if (status === 'success' || status === 'db_error') {
+                    if (heroSection) heroSection.classList.add('hidden');
                     loginPanel.classList.add('hidden');
                     dashboard.classList.add('hidden');
                     resultPanel.classList.add('hidden');
@@ -610,6 +623,29 @@ document.addEventListener('DOMContentLoaded', () => {
         headerLogo.addEventListener('pointercancel', cancelPress);
         headerLogo.addEventListener('pointerleave', cancelPress);
         headerLogo.addEventListener('contextmenu', (e) => e.preventDefault());
+
+        // 單擊 Logo：未登入時可快速返回首頁活動輪播（若在後台或長按期間則忽略）
+        headerLogo.addEventListener('click', (e) => {
+            if (isPressing || wasLongPress) {
+                wasLongPress = false;
+                return;
+            }
+            if (adminPanel && !adminPanel.classList.contains('hidden')) {
+                return;
+            }
+            if (!sessionToken) {
+                if (loginPanel && !loginPanel.classList.contains('hidden')) {
+                    loginPanel.classList.add('hidden');
+                }
+                if (resultPanel && !resultPanel.classList.contains('hidden')) {
+                    resultPanel.classList.add('hidden');
+                }
+                if (heroSection) {
+                    heroSection.classList.remove('hidden');
+                    window.scrollTo({ top: 0, behavior: 'smooth' });
+                }
+            }
+        });
     }
 
     async function fetchHistory() {
@@ -889,6 +925,562 @@ document.addEventListener('DOMContentLoaded', () => {
         });
     }
 
+    // --- 後台輪播圖與即時消息管理 (Admin Carousel & News Manager) ---
+    const tabBtnHistory = document.getElementById('tabBtnHistory');
+    const tabBtnCarousel = document.getElementById('tabBtnCarousel');
+    const tabBtnNews = document.getElementById('tabBtnNews');
+    const adminHistoryView = document.getElementById('admin-history-view');
+    const adminCarouselView = document.getElementById('admin-carousel-view');
+    const adminNewsView = document.getElementById('admin-news-view');
+    const carouselSlidesEditor = document.getElementById('carousel-slides-editor');
+    const btnAddCarouselSlide = document.getElementById('btnAddCarouselSlide');
+    const btnResetCarousel = document.getElementById('btnResetCarousel');
+    const btnSaveCarousel = document.getElementById('btnSaveCarousel');
+    const carouselFileInput = document.getElementById('carouselFileInput');
+
+    let adminCarouselSlides = [];
+    let currentUploadSlideIndex = null;
+
+    function switchAdminTab(activeTab) {
+        if (tabBtnHistory) tabBtnHistory.classList.toggle('active', activeTab === 'history');
+        if (tabBtnCarousel) tabBtnCarousel.classList.toggle('active', activeTab === 'carousel');
+        if (tabBtnNews) tabBtnNews.classList.toggle('active', activeTab === 'news');
+
+        if (adminHistoryView) adminHistoryView.classList.toggle('hidden', activeTab !== 'history');
+        if (adminCarouselView) adminCarouselView.classList.toggle('hidden', activeTab !== 'carousel');
+        if (adminNewsView) adminNewsView.classList.toggle('hidden', activeTab !== 'news');
+    }
+
+    if (tabBtnHistory) {
+        tabBtnHistory.addEventListener('click', () => switchAdminTab('history'));
+    }
+    if (tabBtnCarousel) {
+        tabBtnCarousel.addEventListener('click', () => {
+            switchAdminTab('carousel');
+            loadAdminCarousel();
+        });
+    }
+    if (tabBtnNews) {
+        tabBtnNews.addEventListener('click', () => {
+            switchAdminTab('news');
+            loadAdminNews();
+        });
+    }
+
+    async function loadAdminCarousel() {
+        if (!carouselSlidesEditor) return;
+        carouselSlidesEditor.innerHTML = '<div style="text-align: center; color: var(--muted); padding: 20px;">載入輪播圖設定中...</div>';
+        try {
+            const res = await fetch('/admin/carousel', {
+                headers: {
+                    'X-Admin-Password': adminPassword || ''
+                }
+            });
+            if (res.status === 401 || res.status === 403) {
+                adminPassword = null;
+                showNotification('管理員密碼錯誤，請重新確認', 'error');
+                closeAdminPanel();
+                return;
+            }
+            const data = await res.json();
+            if (!res.ok) throw new Error(data.detail || '讀取輪播圖失敗');
+            adminCarouselSlides = data.slides || [];
+            renderAdminCarouselEditor();
+        } catch (err) {
+            carouselSlidesEditor.innerHTML = `<div style="text-align: center; color: #b91c1c; padding: 20px;">載入失敗: ${escapeHtml(err.message)}</div>`;
+        }
+    }
+
+    function renderAdminCarouselEditor() {
+        if (!carouselSlidesEditor) return;
+        if (adminCarouselSlides.length === 0) {
+            carouselSlidesEditor.innerHTML = '<div style="text-align: center; color: var(--muted); padding: 30px; border: 1px dashed var(--border); border-radius: 8px; background: #fafbfc;">目前無輪播圖項目，請點擊上方「+ 新增項目」</div>';
+            return;
+        }
+
+        carouselSlidesEditor.innerHTML = '';
+        adminCarouselSlides.forEach((slide, idx) => {
+            const item = document.createElement('div');
+            item.className = 'carousel-slide-item';
+            item.dataset.index = idx;
+
+            item.innerHTML = `
+                <div class="carousel-slide-header">
+                    <div class="carousel-slide-title-tag">
+                        <span>項目 #${idx + 1}</span>
+                        <label style="display: flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 600; cursor: pointer;">
+                            <input type="checkbox" class="slide-enabled-cb" ${slide.enabled ? 'checked' : ''} style="width: 15px; height: 15px;">
+                            <span>啟用顯示</span>
+                        </label>
+                    </div>
+                    <div class="carousel-slide-actions">
+                        <button type="button" class="btn-secondary btn-slide-up" ${idx === 0 ? 'disabled style="opacity:0.4; cursor:not-allowed;"' : ''}>▲ 上移</button>
+                        <button type="button" class="btn-secondary btn-slide-down" ${idx === adminCarouselSlides.length - 1 ? 'disabled style="opacity:0.4; cursor:not-allowed;"' : ''}>▼ 下移</button>
+                        <button type="button" class="btn-danger btn-slide-del" style="background:#fdf2f2; color:#b91c1c; border:1px solid #f87171;">✖ 刪除</button>
+                    </div>
+                </div>
+                <div class="carousel-slide-body">
+                    <div class="carousel-slide-preview" style="background-image: url('${escapeHtml(slide.image_url)}');"></div>
+                    <div class="carousel-slide-fields">
+                        <div class="carousel-slide-field-group">
+                            <label>活動 / 遊戲標題 (Alt 說明)</label>
+                            <input type="text" class="slide-title-input" value="${escapeHtml(slide.title)}" placeholder="例如：GO!GO! 貓咪大彈跳">
+                        </div>
+                        <div class="carousel-slide-field-group">
+                            <label>圖片網址 (可填寫本機路徑、外鏈或點右側上傳檔案)</label>
+                            <div class="carousel-slide-img-row">
+                                <input type="text" class="slide-img-input" value="${escapeHtml(slide.image_url)}" placeholder="例如：/static/images/img_game05_tw.webp">
+                                <button type="button" class="btn-secondary btn-upload-img">上傳圖片</button>
+                            </div>
+                        </div>
+                        <div class="carousel-slide-field-group">
+                            <label>點擊跳轉網址 (點擊輪播時導向的目標頁面，可為空)</label>
+                            <input type="text" class="slide-link-input" value="${escapeHtml(slide.link_url || '')}" placeholder="例如：https://battlecats.club/tw/series/hopping/">
+                        </div>
+                    </div>
+                </div>
+            `;
+
+            // 事件監聽
+            const previewEl = item.querySelector('.carousel-slide-preview');
+            const titleInput = item.querySelector('.slide-title-input');
+            const imgInput = item.querySelector('.slide-img-input');
+            const linkInput = item.querySelector('.slide-link-input');
+            const enabledCb = item.querySelector('.slide-enabled-cb');
+            const btnUpload = item.querySelector('.btn-upload-img');
+            const btnUp = item.querySelector('.btn-slide-up');
+            const btnDown = item.querySelector('.btn-slide-down');
+            const btnDel = item.querySelector('.btn-slide-del');
+
+            titleInput.addEventListener('input', (e) => { slide.title = e.target.value; });
+            imgInput.addEventListener('input', (e) => {
+                slide.image_url = e.target.value.trim();
+                previewEl.style.backgroundImage = `url('${slide.image_url}')`;
+            });
+            linkInput.addEventListener('input', (e) => { slide.link_url = e.target.value.trim(); });
+            enabledCb.addEventListener('change', (e) => { slide.enabled = e.target.checked; });
+
+            btnUpload.addEventListener('click', () => {
+                currentUploadSlideIndex = idx;
+                if (carouselFileInput) {
+                    carouselFileInput.value = '';
+                    carouselFileInput.click();
+                }
+            });
+
+            if (btnUp) {
+                btnUp.addEventListener('click', () => {
+                    if (idx > 0) {
+                        const temp = adminCarouselSlides[idx - 1];
+                        adminCarouselSlides[idx - 1] = adminCarouselSlides[idx];
+                        adminCarouselSlides[idx] = temp;
+                        renderAdminCarouselEditor();
+                    }
+                });
+            }
+
+            if (btnDown) {
+                btnDown.addEventListener('click', () => {
+                    if (idx < adminCarouselSlides.length - 1) {
+                        const temp = adminCarouselSlides[idx + 1];
+                        adminCarouselSlides[idx + 1] = adminCarouselSlides[idx];
+                        adminCarouselSlides[idx] = temp;
+                        renderAdminCarouselEditor();
+                    }
+                });
+            }
+
+            btnDel.addEventListener('click', () => {
+                if (confirm(`確定要刪除輪播項目 #${idx + 1} (${slide.title}) 嗎？`)) {
+                    adminCarouselSlides.splice(idx, 1);
+                    renderAdminCarouselEditor();
+                }
+            });
+
+            carouselSlidesEditor.appendChild(item);
+        });
+    }
+
+    // 上傳圖片處理
+    if (carouselFileInput) {
+        carouselFileInput.addEventListener('change', async () => {
+            if (!carouselFileInput.files || !carouselFileInput.files[0] || currentUploadSlideIndex === null) return;
+            const file = carouselFileInput.files[0];
+            const formData = new FormData();
+            formData.append('file', file);
+
+            showNotification('正在上傳圖片...', 'info');
+            try {
+                const res = await fetch('/admin/carousel/upload', {
+                    method: 'POST',
+                    headers: {
+                        'X-Admin-Password': adminPassword || ''
+                    },
+                    body: formData
+                });
+                const data = await res.json();
+                if (!res.ok) throw new Error(data.detail || '上傳失敗');
+                
+                if (adminCarouselSlides[currentUploadSlideIndex]) {
+                    adminCarouselSlides[currentUploadSlideIndex].image_url = data.url;
+                    renderAdminCarouselEditor();
+                    showNotification('圖片上傳成功！', 'success');
+                }
+            } catch (err) {
+                showNotification(err.message, 'error');
+            }
+        });
+    }
+
+    // 新增輪播項目
+    if (btnAddCarouselSlide) {
+        btnAddCarouselSlide.addEventListener('click', () => {
+            adminCarouselSlides.push({
+                id: 'slide-' + Date.now(),
+                title: '新輪播項目',
+                image_url: '/static/images/img_game05_tw.webp',
+                link_url: '',
+                enabled: true,
+                order: adminCarouselSlides.length + 1
+            });
+            renderAdminCarouselEditor();
+            setTimeout(() => {
+                if (carouselSlidesEditor) {
+                    carouselSlidesEditor.scrollTop = carouselSlidesEditor.scrollHeight;
+                }
+            }, 100);
+        });
+    }
+
+    // 恢復官方預設輪播圖
+    if (btnResetCarousel) {
+        btnResetCarousel.addEventListener('click', async () => {
+            if (!confirm('確定要將輪播圖恢復為官方預設嗎？所有自訂修改將會被重置。')) return;
+            btnResetCarousel.disabled = true;
+            try {
+                const res = await fetch('/admin/carousel/reset', {
+                    method: 'POST',
+                    headers: {
+                        'X-Admin-Password': adminPassword || ''
+                    }
+                });
+                const data = await res.json();
+                if (!res.ok) throw new Error(data.detail || '重置失敗');
+                adminCarouselSlides = data.slides || [];
+                renderAdminCarouselEditor();
+                if (typeof loadPublicCarousel === 'function') loadPublicCarousel();
+                showNotification('已恢復官方預設輪播圖！', 'success');
+            } catch (err) {
+                showNotification(err.message, 'error');
+            } finally {
+                btnResetCarousel.disabled = false;
+            }
+        });
+    }
+
+    // 儲存所有變更
+    if (btnSaveCarousel) {
+        btnSaveCarousel.addEventListener('click', async () => {
+            btnSaveCarousel.disabled = true;
+            btnSaveCarousel.textContent = '儲存中...';
+            try {
+                // 重新排定順序
+                adminCarouselSlides.forEach((s, idx) => {
+                    s.order = idx + 1;
+                });
+                const res = await fetch('/admin/carousel', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'X-Admin-Password': adminPassword || ''
+                    },
+                    body: JSON.stringify({ slides: adminCarouselSlides })
+                });
+                const data = await res.json();
+                if (!res.ok) throw new Error(data.detail || '儲存失敗');
+                adminCarouselSlides = data.slides || [];
+                renderAdminCarouselEditor();
+                if (typeof loadPublicCarousel === 'function') loadPublicCarousel();
+                showNotification('首頁輪播圖設定已儲存並生效！', 'success');
+            } catch (err) {
+                showNotification(err.message, 'error');
+            } finally {
+                btnSaveCarousel.disabled = false;
+                btnSaveCarousel.textContent = '儲存所有變更';
+            }
+        });
+    }
+
+    // --- 後台即時活動消息管理 (Admin News Manager) ---
+    const newsItemsEditor = document.getElementById('news-items-editor');
+    const btnAddNewsItem = document.getElementById('btnAddNewsItem');
+    const btnResetNews = document.getElementById('btnResetNews');
+    const btnSaveNews = document.getElementById('btnSaveNews');
+    const newsFileInput = document.getElementById('newsFileInput');
+
+    let adminNewsItems = [];
+    let currentUploadNewsIndex = null;
+
+    async function loadAdminNews() {
+        if (!newsItemsEditor) return;
+        newsItemsEditor.innerHTML = '<div style="text-align: center; color: var(--muted); padding: 20px;">載入消息設定中...</div>';
+        try {
+            const res = await fetch('/admin/news', {
+                headers: {
+                    'X-Admin-Password': adminPassword || ''
+                }
+            });
+            if (res.status === 401 || res.status === 403) {
+                adminPassword = null;
+                showNotification('管理員密碼錯誤，請重新確認', 'error');
+                closeAdminPanel();
+                return;
+            }
+            const data = await res.json();
+            if (!res.ok) throw new Error(data.detail || '讀取消息失敗');
+            adminNewsItems = data.news || [];
+            renderAdminNewsEditor();
+        } catch (err) {
+            newsItemsEditor.innerHTML = `<div style="text-align: center; color: #b91c1c; padding: 20px;">載入失敗: ${escapeHtml(err.message)}</div>`;
+        }
+    }
+
+    function renderAdminNewsEditor() {
+        if (!newsItemsEditor) return;
+        if (adminNewsItems.length === 0) {
+            newsItemsEditor.innerHTML = '<div style="text-align: center; color: var(--muted); padding: 30px; border: 1px dashed var(--border); border-radius: 8px; background: #fafbfc;">目前無即時消息項目，請點擊上方「+ 新增消息」</div>';
+            return;
+        }
+
+        newsItemsEditor.innerHTML = '';
+        adminNewsItems.forEach((item, idx) => {
+            const card = document.createElement('div');
+            card.className = 'carousel-slide-item';
+            card.dataset.index = idx;
+
+            card.innerHTML = `
+                <div class="carousel-slide-header">
+                    <div class="carousel-slide-title-tag">
+                        <span>消息 #${idx + 1}</span>
+                        <label style="display: flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 600; cursor: pointer;">
+                            <input type="checkbox" class="news-enabled-cb" ${item.enabled ? 'checked' : ''} style="width: 15px; height: 15px;">
+                            <span>啟用顯示</span>
+                        </label>
+                    </div>
+                    <div class="carousel-slide-actions">
+                        <button type="button" class="btn-secondary btn-news-up" ${idx === 0 ? 'disabled style="opacity:0.4; cursor:not-allowed;"' : ''}>▲ 上移</button>
+                        <button type="button" class="btn-secondary btn-news-down" ${idx === adminNewsItems.length - 1 ? 'disabled style="opacity:0.4; cursor:not-allowed;"' : ''}>▼ 下移</button>
+                        <button type="button" class="btn-danger btn-news-del" style="background:#fdf2f2; color:#b91c1c; border:1px solid #f87171;">✖ 刪除</button>
+                    </div>
+                </div>
+                <div class="carousel-slide-body">
+                    <div class="carousel-slide-preview" style="background-image: url('${escapeHtml(item.image_url)}'); aspect-ratio: 374 / 195;"></div>
+                    <div class="carousel-slide-fields">
+                        <div style="display: flex; gap: 10px; flex-wrap: wrap;">
+                            <div class="carousel-slide-field-group" style="flex: 1; min-width: 120px;">
+                                <label>分類標籤 (如：活動、公告、更新、轉蛋)</label>
+                                <input type="text" class="news-category-input" value="${escapeHtml(item.category || '活動')}" placeholder="活動">
+                            </div>
+                            <div class="carousel-slide-field-group" style="flex: 1; min-width: 120px;">
+                                <label>發布日期 (如：2026.11.02)</label>
+                                <input type="text" class="news-date-input" value="${escapeHtml(item.date || '')}" placeholder="2026.11.02">
+                            </div>
+                        </div>
+                        <div class="carousel-slide-field-group">
+                            <label>消息標題 / 摘要內容</label>
+                            <input type="text" class="news-title-input" value="${escapeHtml(item.title)}" placeholder="例如：【OPEN! 大氣球遊行】 貓咪，飛向天際！">
+                        </div>
+                        <div class="carousel-slide-field-group">
+                            <label>橫幅圖片網址 (可填寫本機路徑、外鏈或點右側上傳檔案)</label>
+                            <div class="carousel-slide-img-row">
+                                <input type="text" class="news-img-input" value="${escapeHtml(item.image_url)}" placeholder="例如：/static/images/news_lucky.jpg">
+                                <button type="button" class="btn-secondary btn-upload-news-img">上傳圖片</button>
+                            </div>
+                        </div>
+                        <div class="carousel-slide-field-group">
+                            <label>點擊跳轉網址 (點擊消息卡片時導向的目標頁面，可為空)</label>
+                            <input type="text" class="news-link-input" value="${escapeHtml(item.link_url || '')}" placeholder="例如：https://battlecats.club/tw/news/">
+                        </div>
+                    </div>
+                </div>
+            `;
+
+            const previewEl = card.querySelector('.carousel-slide-preview');
+            const categoryInput = card.querySelector('.news-category-input');
+            const dateInput = card.querySelector('.news-date-input');
+            const titleInput = card.querySelector('.news-title-input');
+            const imgInput = card.querySelector('.news-img-input');
+            const linkInput = card.querySelector('.news-link-input');
+            const enabledCb = card.querySelector('.news-enabled-cb');
+            const btnUpload = card.querySelector('.btn-upload-news-img');
+            const btnUp = card.querySelector('.btn-news-up');
+            const btnDown = card.querySelector('.btn-news-down');
+            const btnDel = card.querySelector('.btn-news-del');
+
+            categoryInput.addEventListener('input', (e) => { item.category = e.target.value.trim(); });
+            dateInput.addEventListener('input', (e) => { item.date = e.target.value.trim(); });
+            titleInput.addEventListener('input', (e) => { item.title = e.target.value; });
+            imgInput.addEventListener('input', (e) => {
+                item.image_url = e.target.value.trim();
+                previewEl.style.backgroundImage = `url('${item.image_url}')`;
+            });
+            linkInput.addEventListener('input', (e) => { item.link_url = e.target.value.trim(); });
+            enabledCb.addEventListener('change', (e) => { item.enabled = e.target.checked; });
+
+            btnUpload.addEventListener('click', () => {
+                currentUploadNewsIndex = idx;
+                if (newsFileInput) {
+                    newsFileInput.value = '';
+                    newsFileInput.click();
+                }
+            });
+
+            if (btnUp) {
+                btnUp.addEventListener('click', () => {
+                    if (idx > 0) {
+                        const temp = adminNewsItems[idx - 1];
+                        adminNewsItems[idx - 1] = adminNewsItems[idx];
+                        adminNewsItems[idx] = temp;
+                        renderAdminNewsEditor();
+                    }
+                });
+            }
+
+            if (btnDown) {
+                btnDown.addEventListener('click', () => {
+                    if (idx < adminNewsItems.length - 1) {
+                        const temp = adminNewsItems[idx + 1];
+                        adminNewsItems[idx + 1] = adminNewsItems[idx];
+                        adminNewsItems[idx] = temp;
+                        renderAdminNewsEditor();
+                    }
+                });
+            }
+
+            btnDel.addEventListener('click', () => {
+                if (confirm(`確定要刪除消息項目 #${idx + 1} (${item.title}) 嗎？`)) {
+                    adminNewsItems.splice(idx, 1);
+                    renderAdminNewsEditor();
+                }
+            });
+
+            newsItemsEditor.appendChild(card);
+        });
+    }
+
+    // 上傳消息橫幅圖片
+    if (newsFileInput) {
+        newsFileInput.addEventListener('change', async () => {
+            if (!newsFileInput.files || !newsFileInput.files[0] || currentUploadNewsIndex === null) return;
+            const file = newsFileInput.files[0];
+            const formData = new FormData();
+            formData.append('file', file);
+
+            showNotification('正在上傳圖片...', 'info');
+            try {
+                const res = await fetch('/admin/carousel/upload', {
+                    method: 'POST',
+                    headers: {
+                        'X-Admin-Password': adminPassword || ''
+                    },
+                    body: formData
+                });
+                const data = await res.json();
+                if (!res.ok) throw new Error(data.detail || '上傳失敗');
+                
+                if (adminNewsItems[currentUploadNewsIndex]) {
+                    adminNewsItems[currentUploadNewsIndex].image_url = data.url;
+                    renderAdminNewsEditor();
+                    showNotification('圖片上傳成功！', 'success');
+                }
+            } catch (err) {
+                showNotification(err.message, 'error');
+            }
+        });
+    }
+
+    // 新增消息項目
+    if (btnAddNewsItem) {
+        btnAddNewsItem.addEventListener('click', () => {
+            const today = new Date();
+            const dateStr = `${today.getFullYear()}.${String(today.getMonth() + 1).padStart(2, '0')}.${String(today.getDate()).padStart(2, '0')}`;
+            adminNewsItems.push({
+                id: 'news-' + Date.now(),
+                category: '活動',
+                date: dateStr,
+                title: '【新活動消息】 請輸入活動標題',
+                image_url: '/static/images/news_lucky.jpg',
+                link_url: '',
+                enabled: true,
+                order: adminNewsItems.length + 1
+            });
+            renderAdminNewsEditor();
+            setTimeout(() => {
+                if (newsItemsEditor) {
+                    newsItemsEditor.scrollTop = newsItemsEditor.scrollHeight;
+                }
+            }, 100);
+        });
+    }
+
+    // 恢復官方預設即時活動消息
+    if (btnResetNews) {
+        btnResetNews.addEventListener('click', async () => {
+            if (!confirm('確定要將即時消息恢復為官方預設嗎？所有自訂修改將會被重置。')) return;
+            btnResetNews.disabled = true;
+            try {
+                const res = await fetch('/admin/news/reset', {
+                    method: 'POST',
+                    headers: {
+                        'X-Admin-Password': adminPassword || ''
+                    }
+                });
+                const data = await res.json();
+                if (!res.ok) throw new Error(data.detail || '重置失敗');
+                adminNewsItems = data.news || [];
+                renderAdminNewsEditor();
+                if (typeof loadPublicNews === 'function') loadPublicNews();
+                showNotification('已恢復官方預設即時消息！', 'success');
+            } catch (err) {
+                showNotification(err.message, 'error');
+            } finally {
+                btnResetNews.disabled = false;
+            }
+        });
+    }
+
+    // 儲存所有消息變更
+    if (btnSaveNews) {
+        btnSaveNews.addEventListener('click', async () => {
+            btnSaveNews.disabled = true;
+            btnSaveNews.textContent = '儲存中...';
+            try {
+                adminNewsItems.forEach((item, idx) => {
+                    item.order = idx + 1;
+                });
+                const res = await fetch('/admin/news', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'X-Admin-Password': adminPassword || ''
+                    },
+                    body: JSON.stringify({ items: adminNewsItems })
+                });
+                const data = await res.json();
+                if (!res.ok) throw new Error(data.detail || '儲存失敗');
+                adminNewsItems = data.news || [];
+                renderAdminNewsEditor();
+                if (typeof loadPublicNews === 'function') loadPublicNews();
+                showNotification('即時活動消息已儲存並生效！', 'success');
+            } catch (err) {
+                showNotification(err.message, 'error');
+            } finally {
+                btnSaveNews.disabled = false;
+                btnSaveNews.textContent = '儲存所有變更';
+            }
+        });
+    }
+
 
     
     // 頂部 Languages 網頁語言切換 (切換整個網頁翻譯，不影響帳號地區)
@@ -986,5 +1578,284 @@ document.addEventListener('DOMContentLoaded', () => {
         // Initial sync
         updateFormRegionDisplay(countrySelect.value || 'tw');
     }
+
+    // --- 活動與遊戲輪播控制 (Hero Game Slider) ---
+    const heroTrack = document.getElementById('heroGameTrack');
+    const heroPrevBtn = document.getElementById('heroPrevBtn');
+    const heroNextBtn = document.getElementById('heroNextBtn');
+    const heroDotsWrap = document.getElementById('heroSliderDots');
+    const heroSliderWrap = document.querySelector('.hero-game-slider-wrap');
+    const btnStartMod = document.getElementById('btnStartMod');
+    let heroSlideTimer = null;
+
+    function initHeroSlider(slidesData) {
+        if (!heroTrack) return;
+        if (!slidesData || slidesData.length === 0) return;
+
+        // 動態生成 Slide
+        heroTrack.innerHTML = '';
+        slidesData.forEach(slide => {
+            const slideEl = document.createElement('div');
+            slideEl.className = 'hero-game-slide';
+            const hasLink = slide.link_url && slide.link_url.trim();
+            if (hasLink) {
+                slideEl.innerHTML = `
+                    <a href="${escapeHtml(slide.link_url)}" target="_blank" rel="noopener noreferrer" translate="no">
+                        <div class="hero-game-img" style="background-image: url('${escapeHtml(slide.image_url)}');" role="img" aria-label="${escapeHtml(slide.title)}"></div>
+                    </a>
+                `;
+            } else {
+                slideEl.innerHTML = `
+                    <div class="hero-game-img" style="background-image: url('${escapeHtml(slide.image_url)}');" role="img" aria-label="${escapeHtml(slide.title)}"></div>
+                `;
+            }
+            heroTrack.appendChild(slideEl);
+        });
+
+        // 動態生成指示點 (Dots)
+        if (heroDotsWrap) {
+            heroDotsWrap.innerHTML = '';
+            slidesData.forEach((_, idx) => {
+                const dot = document.createElement('button');
+                dot.type = 'button';
+                dot.className = `hero-dot ${idx === 0 ? 'active' : ''}`;
+                dot.dataset.index = idx;
+                dot.setAttribute('aria-label', `切換到第 ${idx + 1} 個活動`);
+                dot.addEventListener('click', () => {
+                    updateSlider(idx);
+                    resetAutoplay();
+                });
+                heroDotsWrap.appendChild(dot);
+            });
+        }
+
+        const totalSlides = slidesData.length;
+        let currentSlide = 0;
+
+        const updateSlider = (index) => {
+            currentSlide = (index + totalSlides) % totalSlides;
+            heroTrack.style.transform = `translateX(-${currentSlide * 100}%)`;
+            const dots = heroDotsWrap ? heroDotsWrap.querySelectorAll('.hero-dot') : [];
+            dots.forEach((dot, idx) => {
+                dot.classList.toggle('active', idx === currentSlide);
+            });
+        };
+
+        const nextSlide = () => updateSlider(currentSlide + 1);
+        const prevSlide = () => updateSlider(currentSlide - 1);
+
+        if (heroNextBtn) {
+            heroNextBtn.onclick = () => { nextSlide(); resetAutoplay(); };
+        }
+        if (heroPrevBtn) {
+            heroPrevBtn.onclick = () => { prevSlide(); resetAutoplay(); };
+        }
+
+        // 自動輪播
+        function startAutoplay() {
+            if (heroSlideTimer) clearInterval(heroSlideTimer);
+            if (totalSlides > 1) {
+                heroSlideTimer = setInterval(nextSlide, 4000);
+            }
+        }
+
+        function stopAutoplay() {
+            if (heroSlideTimer) {
+                clearInterval(heroSlideTimer);
+                heroSlideTimer = null;
+            }
+        }
+
+        function resetAutoplay() {
+            stopAutoplay();
+            startAutoplay();
+        }
+
+        // 觸控滑動支援
+        let touchStartX = 0;
+        let touchEndX = 0;
+        heroTrack.ontouchstart = (e) => {
+            touchStartX = e.changedTouches[0].clientX;
+            stopAutoplay();
+        };
+
+        heroTrack.ontouchend = (e) => {
+            touchEndX = e.changedTouches[0].clientX;
+            const diffX = touchEndX - touchStartX;
+            if (diffX > 40) {
+                prevSlide();
+            } else if (diffX < -40) {
+                nextSlide();
+            }
+            startAutoplay();
+        };
+
+        if (heroSliderWrap) {
+            heroSliderWrap.onmouseenter = stopAutoplay;
+            heroSliderWrap.onmouseleave = startAutoplay;
+        }
+
+        updateSlider(0);
+        startAutoplay();
+    }
+
+    async function loadPublicCarousel() {
+        try {
+            const res = await fetch('/api/carousel');
+            if (res.ok) {
+                const data = await res.json();
+                if (data.slides && data.slides.length > 0) {
+                    initHeroSlider(data.slides);
+                }
+            }
+        } catch (e) {
+            console.error('無法載入輪播圖API，使用預設配置', e);
+        }
+    }
+
+    // 初始化載入前台輪播圖
+    loadPublicCarousel();
+
+    // --- 即時活動消息 (Public Hero News) ---
+    const heroNewsList = document.getElementById('heroNewsList');
+
+    async function loadPublicNews() {
+        if (!heroNewsList) return;
+        try {
+            const res = await fetch('/api/news');
+            if (!res.ok) return;
+            const data = await res.json();
+            const items = data.news || [];
+            if (items.length === 0) {
+                heroNewsList.innerHTML = '<div style="color: var(--muted); padding: 20px;">目前尚無最新消息</div>';
+                return;
+            }
+
+            heroNewsList.innerHTML = '';
+            items.forEach(item => {
+                const hasLink = Boolean(item.link_url && item.link_url.trim());
+                const card = document.createElement(hasLink ? 'a' : 'div');
+                card.className = 'hero-news-card';
+                if (hasLink) {
+                    card.href = item.link_url.trim();
+                    card.target = '_blank';
+                    card.rel = 'noopener noreferrer';
+                }
+
+                let tagClass = '';
+                if (item.category === '公告') tagClass = 'tag-notice';
+                else if (item.category === '更新') tagClass = 'tag-update';
+                else if (item.category === '轉蛋') tagClass = 'tag-gacha';
+
+                card.innerHTML = `
+                    <div class="hero-news-card-banner" style="background-image: url('${escapeHtml(item.image_url)}');" role="img" aria-label="${escapeHtml(item.title)}"></div>
+                    <div class="hero-news-card-meta">
+                        <span class="hero-news-tag ${tagClass}">${escapeHtml(item.category || '活動')}</span>
+                        <span class="hero-news-date">${escapeHtml(item.date || '')}</span>
+                    </div>
+                    <h3 class="hero-news-title">${escapeHtml(item.title)}</h3>
+                `;
+                heroNewsList.appendChild(card);
+            });
+        } catch (e) {
+            console.error('無法載入即時活動消息', e);
+        }
+    }
+
+    // 初始化載入前台即時活動消息
+    loadPublicNews();
+
+    // 「開始修改」按鈕：進入帳號輸入頁面（首頁輪播看板淡出/隱藏）
+    if (btnStartMod) {
+        btnStartMod.addEventListener('click', () => {
+            if (heroSection) {
+                heroSection.classList.add('hidden');
+            }
+            if (sessionToken && dashboard) {
+                dashboard.classList.remove('hidden');
+                dashboard.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            } else if (loginPanel) {
+                loginPanel.classList.remove('hidden');
+                loginPanel.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                const tc = document.getElementById('transferCode');
+                if (tc) {
+                    setTimeout(() => {
+                        tc.focus();
+                        tc.classList.add('input-focus-highlight');
+                        setTimeout(() => tc.classList.remove('input-focus-highlight'), 1200);
+                    }, 250);
+                }
+            }
+        });
+    }
+
+    // 「返回首頁」按鈕：從帳號輸入頁面返回首頁活動輪播
+    if (btnBackToHero) {
+        btnBackToHero.addEventListener('click', () => {
+            if (loginPanel) {
+                loginPanel.classList.add('hidden');
+            }
+            if (heroSection) {
+                heroSection.classList.remove('hidden');
+                heroSection.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            }
+        });
+    }
+
+    // --- 法律與聲明彈窗 (Legal Modals: Disclaimer & Copyright) ---
+    const disclaimerModal = document.getElementById('disclaimerModal');
+    const copyrightModal = document.getElementById('copyrightModal');
+    const btnDisclaimerModal = document.getElementById('btnDisclaimerModal');
+    const btnCopyrightModal = document.getElementById('btnCopyrightModal');
+    const btnCloseDisclaimer = document.getElementById('btnCloseDisclaimer');
+    const btnCloseCopyright = document.getElementById('btnCloseCopyright');
+
+    function openLegalModal(modal) {
+        if (!modal) return;
+        modal.classList.remove('hidden');
+    }
+
+    function closeLegalModal(modal) {
+        if (!modal) return;
+        modal.classList.add('hidden');
+    }
+
+    if (btnDisclaimerModal) {
+        btnDisclaimerModal.addEventListener('click', (e) => {
+            e.preventDefault();
+            openLegalModal(disclaimerModal);
+        });
+    }
+
+    if (btnCloseDisclaimer) {
+        btnCloseDisclaimer.addEventListener('click', () => closeLegalModal(disclaimerModal));
+    }
+
+    if (btnCopyrightModal) {
+        btnCopyrightModal.addEventListener('click', (e) => {
+            e.preventDefault();
+            openLegalModal(copyrightModal);
+        });
+    }
+
+    if (btnCloseCopyright) {
+        btnCloseCopyright.addEventListener('click', () => closeLegalModal(copyrightModal));
+    }
+
+    [disclaimerModal, copyrightModal].forEach(modal => {
+        if (!modal) return;
+        modal.addEventListener('click', (e) => {
+            if (e.target === modal) {
+                closeLegalModal(modal);
+            }
+        });
+    });
+
+    window.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') {
+            closeLegalModal(disclaimerModal);
+            closeLegalModal(copyrightModal);
+        }
+    });
 
 });

@@ -93,3 +93,27 @@ class SaveDataResponse(BaseModel):
     play_time: int
     gold_pass_renewal_times: int
     banned: bool = False
+
+class CarouselSlide(BaseModel):
+    id: Optional[str] = None
+    title: str = "未命名活動"
+    image_url: str
+    link_url: Optional[str] = ""
+    enabled: bool = True
+    order: Optional[int] = 0
+
+class CarouselUpdateRequest(BaseModel):
+    slides: List[CarouselSlide]
+
+class NewsItem(BaseModel):
+    id: Optional[str] = None
+    category: str = "活動"
+    date: str = ""
+    title: str = "未命名消息"
+    image_url: str
+    link_url: Optional[str] = ""
+    enabled: bool = True
+    order: Optional[int] = 0
+
+class NewsUpdateRequest(BaseModel):
+    items: List[NewsItem]

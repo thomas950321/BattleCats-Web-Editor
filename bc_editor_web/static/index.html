@@ -1,10 +1,11 @@
 <!DOCTYPE html>
-<html lang="zh-TW">
+<html lang="zh-TW" translate="no" class="notranslate">
 
 <head>
   <meta charset="UTF-8">
   <meta name="google-site-verification" content="UDXPWN98I3zyDRiUzim7HyjDaBDgqzChpciDEbJpAzY">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="google" content="notranslate">
   <title>貓咪大戰爭線上道具修改器 - BattleCats-Web-Editor</title>
   <meta name="description" content="貓咪大戰爭存檔編輯與安全性診斷線上工具，提供貓罐頭、金券、素材及進階批次修改，並內建安全數值保護機制。">
   <meta name="keywords" content="貓咪大戰爭修改器,貓咪大戰爭存檔,BattleCats-Web-Editor,貓咪大戰爭診斷,貓罐頭修改,金券修改,線上修改器">
@@ -840,15 +841,34 @@ html, body {
 .header-top-row {
     display: flex;
     align-items: center;
-    justify-content: center;
+    justify-content: space-between;
     gap: 14px;
-    margin-bottom: 8px;
+    margin: 0 auto 10px;
+    width: 100%;
+    max-width: 780px;
+}
+
+.header-app-title {
+    font-size: clamp(14px, 3.5vw, 17px);
+    font-weight: 900;
+    color: var(--ink-black);
+    margin: 0;
+    text-align: left;
+    letter-spacing: 0.02em;
+    line-height: 1.3;
+}
+
+.header-logo-wrap {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    margin: 28px auto 28px;
     width: 100%;
 }
 
 .header-logo {
-    height: 44px;
-    max-width: 55%;
+    height: 128px;
+    max-width: 90%;
     width: auto;
     object-fit: contain;
     cursor: pointer;
@@ -864,10 +884,10 @@ html, body {
 }
 
 header h1 {
-    font-size: clamp(18px, 5vw, 24px);
+    font-size: clamp(14px, 3.5vw, 17px);
     font-weight: 900;
     color: var(--ink-black);
-    margin-top: 4px;
+    margin: 0;
     word-break: break-word;
 }
 
@@ -896,11 +916,20 @@ header h1 {
     .header-top-row {
         gap: 8px;
         justify-content: space-between;
+        margin-bottom: 8px;
+    }
+
+    .header-logo-wrap {
+        margin: 26px auto 26px;
     }
 
     .header-logo {
-        height: 36px;
-        max-width: 50%;
+        height: 96px;
+        max-width: 92%;
+    }
+
+    .header-app-title {
+        font-size: 13px;
     }
 
     .lang-toggle-btn {
@@ -1165,6 +1194,328 @@ header h1 {
     margin: 0;
     letter-spacing: 0.3px;
 }
+
+/* 活動與遊戲輪播看板 */
+.hero-activity-section {
+    position: relative;
+    margin: 12px auto 32px;
+    width: 100%;
+    max-width: 860px;
+    text-align: center;
+    box-sizing: border-box;
+    padding: 0 16px;
+}
+
+.hero-top-indicator {
+    width: 36px;
+    height: 6px;
+    background-color: #e95a24;
+    border-radius: 9999px;
+    margin: 0 auto 8px;
+}
+
+.hero-game-title {
+    font-size: 1.6rem;
+    font-weight: 900;
+    letter-spacing: 0.1em;
+    color: var(--ink-black);
+    margin: 0 0 18px;
+    line-height: 1.2;
+}
+
+.hero-game-slider-wrap {
+    position: relative;
+    width: 100%;
+    max-width: 780px;
+    margin: 0 auto;
+}
+
+.hero-game-slider {
+    position: relative;
+    width: 100%;
+    aspect-ratio: 374 / 213;
+    border-radius: 16px;
+    border: 2px solid #222222;
+    background: #000000;
+    box-shadow: 0 6px 20px rgba(0, 0, 0, 0.16);
+    overflow: hidden;
+    z-index: 2;
+}
+
+.hero-game-track {
+    display: flex;
+    transition: transform 0.45s cubic-bezier(0.25, 1, 0.5, 1);
+    width: 100%;
+    height: 100%;
+    touch-action: pan-y;
+}
+
+.hero-game-slide {
+    min-width: 100%;
+    width: 100%;
+    height: 100%;
+    flex-shrink: 0;
+    line-height: 0;
+}
+
+.hero-game-slide a {
+    display: block;
+    width: 100%;
+    height: 100%;
+    line-height: 0;
+}
+
+.hero-game-slide img {
+    width: 100%;
+    height: 100%;
+    aspect-ratio: 374 / 213;
+    object-fit: cover;
+    display: block;
+    pointer-events: none;
+    user-select: none;
+    -webkit-user-drag: none;
+    transition: opacity 0.2s ease;
+}
+
+.hero-game-slide a:hover img {
+    opacity: 0.95;
+}
+
+/* 左右圓形箭頭按鈕：固定垂直位置，不產生上下跳動 */
+.hero-slider-arrow {
+    position: absolute;
+    top: 50%;
+    margin-top: -24px;
+    transform: none !important;
+    width: 48px;
+    height: 48px;
+    background-color: #ff9700;
+    border: 3px solid #3e0000;
+    border-radius: 50%;
+    box-shadow: 0 4px 0 0 #3e0000;
+    cursor: pointer;
+    z-index: 10;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: background-color 0.15s ease, opacity 0.15s ease;
+    padding: 0;
+    outline: none;
+}
+
+.hero-slider-arrow:hover {
+    background-color: #ffa726;
+}
+
+.hero-slider-arrow:active {
+    background-color: #e68500;
+    transform: none !important;
+    box-shadow: 0 2px 0 0 #3e0000;
+}
+
+.hero-slider-arrow.prev {
+    left: -20px;
+}
+
+.hero-slider-arrow.next {
+    right: -20px;
+}
+
+.hero-slider-arrow svg {
+    width: 24px;
+    height: 24px;
+    stroke: #ffffff;
+    stroke-width: 3.5;
+}
+
+.hero-slider-dots {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    gap: 10px;
+    margin-top: 16px;
+}
+
+.hero-dot {
+    width: 11px;
+    height: 11px;
+    border-radius: 50%;
+    background-color: #d1c7b7;
+    border: 1.5px solid #222222;
+    padding: 0;
+    cursor: pointer;
+    transition: all 0.25s ease;
+}
+
+.hero-dot.active {
+    background-color: #ff9700;
+    width: 26px;
+    border-radius: 9999px;
+    transform: none;
+}
+
+.hero-start-btn-wrap {
+    display: flex;
+    justify-content: center;
+    margin-top: 24px;
+    position: relative;
+}
+
+.hero-start-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    position: relative;
+    background-color: #ff9700;
+    border: 2px solid #333333;
+    border-radius: 9999px;
+    box-shadow: 0 4px 0 #222222;
+    min-width: 320px;
+    max-width: 100%;
+    min-height: 56px;
+    padding: 10px 64px 10px 80px;
+    cursor: pointer;
+    text-decoration: none;
+    transition: transform 0.15s ease, box-shadow 0.15s ease, background-color 0.2s ease;
+    outline: none;
+    overflow: visible;
+}
+
+.hero-start-btn:hover {
+    background-color: #ffa51f;
+    transform: translateY(-2px);
+    box-shadow: 0 6px 0 #222222;
+}
+
+.hero-start-btn:active {
+    background-color: #e68500;
+    transform: translateY(2px);
+    box-shadow: 0 2px 0 #222222;
+}
+
+.hero-start-btn-deco {
+    display: block;
+    position: absolute;
+    bottom: -1px;
+    left: 14px;
+    width: 66px;
+    line-height: 0;
+    opacity: 1;
+    pointer-events: none;
+    z-index: 2;
+    transition: transform 0.2s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+.hero-start-btn:hover .hero-start-btn-deco {
+    transform: translateY(-3px) rotate(-3deg);
+}
+
+.hero-start-btn-deco img {
+    width: 100%;
+    height: auto;
+    display: block;
+    pointer-events: none;
+}
+
+.hero-start-btn-txt {
+    font-size: 1.25rem;
+    font-weight: 900;
+    color: #ffffff;
+    letter-spacing: 0.02em;
+    text-shadow: 0 1px 2px rgba(0, 0, 0, 0.15);
+    z-index: 1;
+}
+
+.hero-start-btn-arrow {
+    position: absolute;
+    right: 12px;
+    top: 50%;
+    transform: translateY(-50%);
+    width: 34px;
+    height: 34px;
+    background-color: #ffffff;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: #ff9700;
+    box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+    z-index: 1;
+    transition: transform 0.2s ease;
+}
+
+.hero-start-btn:hover .hero-start-btn-arrow {
+    transform: translateY(-50%) translateX(2px);
+}
+
+.hero-start-btn-arrow svg {
+    width: 18px;
+    height: 18px;
+    stroke: #ff9700;
+    stroke-width: 3.5;
+}
+
+.input-focus-highlight {
+    border-color: #ff9700 !important;
+    box-shadow: 0 0 0 3.5px rgba(255, 151, 0, 0.4) !important;
+    transition: all 0.25s ease !important;
+}
+
+@media (max-width: 820px) {
+    .hero-game-slider-wrap {
+        max-width: 100%;
+    }
+    .hero-slider-arrow.prev {
+        left: -10px;
+    }
+    .hero-slider-arrow.next {
+        right: -10px;
+    }
+}
+
+@media (max-width: 600px) {
+    .hero-game-title,
+    .hero-news-main-title {
+        font-size: 1.3rem;
+    }
+    .hero-slider-arrow {
+        width: 36px;
+        height: 36px;
+        margin-top: -18px;
+        transform: none !important;
+    }
+    .hero-slider-arrow.prev {
+        left: -8px;
+    }
+    .hero-slider-arrow.next {
+        right: -8px;
+    }
+    .hero-slider-arrow svg {
+        width: 18px;
+        height: 18px;
+    }
+    .hero-start-btn {
+        min-width: 270px;
+        min-height: 48px;
+        padding: 8px 52px 8px 68px;
+    }
+    .hero-start-btn-deco {
+        width: 54px;
+        left: 10px;
+    }
+    .hero-start-btn-txt {
+        font-size: 1.1rem;
+    }
+    .hero-start-btn-arrow {
+        width: 28px;
+        height: 28px;
+        right: 10px;
+    }
+    .hero-start-btn-arrow svg {
+        width: 15px;
+        height: 15px;
+    }
+}
   </style>
 </head>
 
@@ -1172,7 +1523,7 @@ header h1 {
   <div id="app">
     <header>
       <div class="header-top-row">
-        <img src="/static/images/cat.png" alt="貓咪大戰爭" class="header-logo" draggable="false" onerror="this.style.display='none'">
+        <h1 class="header-app-title" data-i18n="app_title">貓咪大戰爭線上道具修改器</h1>
         <div class="lang-dropdown-wrap" id="langDropdownWrap">
           <button id="langToggleBtn" type="button" class="lang-toggle-btn" aria-expanded="false">
             <img src="/static/images/icon_language.svg" alt="" width="18" height="18">
@@ -1199,15 +1550,90 @@ header h1 {
           </ul>
         </div>
       </div>
-      <h1 style="font-size: 24px; font-weight: 900; color: #222222; margin-top: 4px;" data-i18n="app_title">貓咪大戰爭線上道具修改器</h1>
+      <div class="header-logo-wrap">
+        <img src="/static/images/cat.png" alt="貓咪大戰爭" class="header-logo" draggable="false" onerror="this.style.display='none'">
+      </div>
     </header>
 
+    <!-- 滑動活動輪播區塊 (Battle Cats Portal Style Hero Carousel) -->
+    <section id="hero-activity-section" class="hero-activity-section" translate="no">
+      <div class="hero-top-indicator" aria-hidden="true"></div>
+      <h2 class="hero-game-title" data-i18n="hero_game_title">修改教學</h2>
 
+      <div class="hero-game-slider-wrap">
+        <div class="hero-game-slider" id="heroGameSlider">
+          <div class="hero-game-track" id="heroGameTrack">
+            <div class="hero-game-slide">
+              <div class="hero-game-img" style="background-image: url('/static/images/img_game05_tw.webp');" role="img" aria-label="GO!GO! 貓咪大彈跳"></div>
+            </div>
+            <div class="hero-game-slide">
+              <div class="hero-game-img" style="background-image: url('/static/images/img_game02_tw.webp');" role="img" aria-label="貓咪大戰爭"></div>
+            </div>
+            <div class="hero-game-slide">
+              <div class="hero-game-img" style="background-image: url('/static/images/img_game01_tw.webp');" role="img" aria-label="Let’s Go Mightycat!"></div>
+            </div>
+            <div class="hero-game-slide">
+              <div class="hero-game-img" style="background-image: url('/static/images/img_game07_tw.webp');" role="img" aria-label="兩人一起！ 貓咪大戰爭"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 左右滑動控制按鈕 -->
+        <button type="button" class="hero-slider-arrow prev" id="heroPrevBtn" aria-label="上一個活動">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+            <polyline points="15 18 9 12 15 6"></polyline>
+          </svg>
+        </button>
+        <button type="button" class="hero-slider-arrow next" id="heroNextBtn" aria-label="下一個活動">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+            <polyline points="9 18 15 12 9 6"></polyline>
+          </svg>
+        </button>
+      </div>
+
+      <!-- 輪播指示點 -->
+      <div class="hero-slider-dots" id="heroSliderDots">
+        <button type="button" class="hero-dot active" data-index="0" aria-label="切換到第 1 個活動"></button>
+        <button type="button" class="hero-dot" data-index="1" aria-label="切換到第 2 個活動"></button>
+        <button type="button" class="hero-dot" data-index="2" aria-label="切換到第 3 個活動"></button>
+        <button type="button" class="hero-dot" data-index="3" aria-label="切換到第 4 個活動"></button>
+      </div>
+
+      <!-- 開始修改主按鈕 -->
+      <div class="hero-start-btn-wrap">
+        <button type="button" id="btnStartMod" class="hero-start-btn">
+          <span class="hero-start-btn-deco" aria-hidden="true">
+            <img src="/static/images/deco_btn01.webp" alt="">
+          </span>
+          <span class="hero-start-btn-txt" data-i18n="hero_btn_start">開始修改</span>
+          <span class="hero-start-btn-arrow" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+              <line x1="5" y1="12" x2="19" y2="12"></line>
+              <polyline points="12 5 19 12 12 19"></polyline>
+            </svg>
+          </span>
+        </button>
+      </div>
+
+      <!-- 即時活動消息 (NEWS) 區塊 -->
+      <div class="hero-news-section" id="heroNewsSection">
+        <div class="hero-news-header">
+          <div class="hero-top-indicator" aria-hidden="true"></div>
+          <h2 class="hero-news-main-title" data-i18n="news_main_title">活動消息</h2>
+        </div>
+        <div class="hero-news-list" id="heroNewsList">
+          <!-- JS 動態生成即時活動消息卡片 -->
+        </div>
+      </div>
+    </section>
 
     <main>
       <!-- 登入面板 -->
-      <section id="login-panel" class="card">
-        <h2 data-i18n="login_card_title">帳號登入</h2>
+      <section id="login-panel" class="card hidden">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; flex-wrap: wrap; gap: 8px;">
+          <h2 style="margin: 0;" data-i18n="login_card_title">帳號登入</h2>
+          <button type="button" id="btnBackToHero" class="btn-secondary" style="margin: 0; padding: 6px 14px; font-size: 13px;" data-i18n="btn_back_home">返回首頁</button>
+        </div>
 
         <!-- 登入表單 -->
         <div class="form-group">
@@ -1518,81 +1944,136 @@ header h1 {
       <!-- 歷史備份資料庫後台 -->
       <section id="admin-panel" class="card hidden">
         <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; flex-wrap: wrap; gap: 8px;">
-          <h2 style="margin: 0;">存檔歷史資料庫 (後台)</h2>
+          <h2 style="margin: 0;">後台管理系統</h2>
           <button id="btnExitAdmin" class="btn-secondary" style="margin: 0; padding: 6px 16px; font-size: 13px;">返回修改器</button>
         </div>
-        <p class="transplant-hint" style="margin-bottom: 16px;">
-          在此可以查看每次修改上傳後的帳號存檔紀錄。您可以將舊紀錄還原/複製至一個新的空殼帳號中，除詢問碼 (Inquiry Code) 外完全複製進度與等級。
-        </p>
 
-        <!-- 搜尋框 -->
-        <div style="margin-bottom: 16px; position: relative;">
-          <input type="text" id="historySearch" placeholder="請輸入詢問碼 (Inquiry Code) 來搜尋帳號..."
-            style="width: 100%; padding: 10px 40px 10px 10px; border-radius: 8px; border: 1px solid var(--border); font-size: 14px; background: #fff;">
-          <svg
-            style="position: absolute; right: 12px; top: 50%; transform: translateY(-50%); width: 20px; height: 20px; fill: #b0b5ba; pointer-events: none;"
-            focusable="false" viewBox="0 0 24 24" aria-hidden="true">
-            <path
-              d="M15.5 14h-.79l-.28-.27C15.41 12.59 16 11.11 16 9.5 16 5.91 13.09 3 9.5 3S3 5.91 3 9.5 5.91 16 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z">
-            </path>
-          </svg>
+        <!-- 後台功能分頁切換 -->
+        <div class="admin-tab-bar">
+          <button type="button" id="tabBtnHistory" class="admin-tab-btn active">存檔歷史資料庫</button>
+          <button type="button" id="tabBtnCarousel" class="admin-tab-btn">首頁輪播圖管理</button>
+          <button type="button" id="tabBtnNews" class="admin-tab-btn">即時活動消息管理</button>
         </div>
 
-        <!-- 歷史紀錄列表 -->
-        <div id="history-list" class="list"
-          style="margin-bottom: 20px; max-height: 500px; overflow-y: auto; display: flex; flex-direction: column; gap: 14px;">
-          <div style="text-align: center; color: var(--muted); padding: 20px;">載入中...</div>
+        <!-- 分頁 1：存檔歷史紀錄 -->
+        <div id="admin-history-view">
+          <p class="transplant-hint" style="margin-bottom: 16px;">
+            在此可以查看每次修改上傳後的帳號存檔紀錄。您可以將舊紀錄還原/複製至一個新的空殼帳號中，除詢問碼 (Inquiry Code) 外完全複製進度與等級。
+          </p>
+
+          <!-- 搜尋框 -->
+          <div style="margin-bottom: 16px; position: relative;">
+            <input type="text" id="historySearch" placeholder="請輸入詢問碼 (Inquiry Code) 來搜尋帳號..."
+              style="width: 100%; padding: 10px 40px 10px 10px; border-radius: 8px; border: 1px solid var(--border); font-size: 14px; background: #fff;">
+            <svg
+              style="position: absolute; right: 12px; top: 50%; transform: translateY(-50%); width: 20px; height: 20px; fill: #b0b5ba; pointer-events: none;"
+              focusable="false" viewBox="0 0 24 24" aria-hidden="true">
+              <path
+                d="M15.5 14h-.79l-.28-.27C15.41 12.59 16 11.11 16 9.5 16 5.91 13.09 3 9.5 3S3 5.91 3 9.5 5.91 16 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z">
+              </path>
+            </svg>
+          </div>
+
+          <!-- 歷史紀錄列表 -->
+          <div id="history-list" class="list"
+            style="margin-bottom: 20px; max-height: 500px; overflow-y: auto; display: flex; flex-direction: column; gap: 14px;">
+            <div style="text-align: center; color: var(--muted); padding: 20px;">載入中...</div>
+          </div>
+
+          <!-- 還原表單 -->
+          <div id="restore-form-container" class="hidden"
+            style="margin-top: 20px; padding-top: 20px; border-top: 1px solid var(--border); background: #fafbfc; border-radius: 8px; padding: 16px;">
+            <h3 style="color: var(--primary); margin-bottom: 12px;">還原存檔至目標帳號</h3>
+            <p class="transplant-hint">請輸入新的空殼帳號代碼。該目標帳號將被注入所選備份的完整進度，且其原本的詢問碼保持不變。</p>
+            <input type="hidden" id="restore-record-id">
+
+            <div class="form-group" style="margin-bottom: 14px;">
+              <label>還原來源備份</label>
+              <div id="restore-source-summary"
+                style="font-weight: 600; padding: 8px; background: #fff; border: 1px solid var(--border); border-radius: 6px; font-size: 13px;">
+              </div>
+            </div>
+            <div class="checkbox-item" style="margin-bottom: 14px;">
+              <label style="display: flex; align-items: center; gap: 8px; font-weight: 500; cursor: pointer;">
+                <input type="checkbox" id="restoreAutoShell" checked style="width: 16px; height: 16px;">
+                自動註冊全新空殼帳號 (免備空殼帳)
+              </label>
+            </div>
+            <div id="restoreManualInputs" class="hidden">
+              <div class="form-group" style="margin-bottom: 14px;">
+                <label for="restoreDstTC">目標空殼帳轉移號碼 (Target Transfer Code)</label>
+                <input type="text" id="restoreDstTC" placeholder="例如: abc123def">
+              </div>
+              <div class="form-group" style="margin-bottom: 14px;">
+                <label for="restoreDstCC">目標空殼帳認證號碼 (Target Confirmation Code)</label>
+                <input type="text" id="restoreDstCC" placeholder="例如: 1234">
+              </div>
+            </div>
+            <div class="form-group row" style="margin-bottom: 14px; display: flex; gap: 12px;">
+              <div class="field" style="flex: 1;">
+                <label for="restoreCountryCode">地區</label>
+                <select id="restoreCountryCode"
+                  style="width:100%; padding:8px 10px; background:var(--input-bg); border:1px solid var(--border); border-radius:6px;">
+                  <option value="en">EN (美/歐)</option>
+                  <option value="tw" selected>TW (台版)</option>
+                  <option value="jp">JP (日版)</option>
+                  <option value="kr">KR (韓版)</option>
+                </select>
+              </div>
+              <div class="field" style="flex: 1;">
+                <label for="restoreGameVersion">版本</label>
+                <input type="text" id="restoreGameVersion" value="15.5.0"
+                  style="width:100%; padding:8px 10px; background:var(--input-bg); border:1px solid var(--border); border-radius:6px;">
+              </div>
+            </div>
+            <div style="display: flex; gap: 10px; margin-top: 15px;">
+              <button id="btnCancelRestore" class="btn-secondary" style="margin-top:0; flex: 1;">取消</button>
+              <button id="btnStartRestore" class="btn-success" style="flex: 2;">開始複製並還原</button>
+            </div>
+          </div>
         </div>
 
-        <!-- 還原表單 -->
-        <div id="restore-form-container" class="hidden"
-          style="margin-top: 20px; padding-top: 20px; border-top: 1px solid var(--border); background: #fafbfc; border-radius: 8px; padding: 16px;">
-          <h3 style="color: var(--primary); margin-bottom: 12px;">還原存檔至目標帳號</h3>
-          <p class="transplant-hint">請輸入新的空殼帳號代碼。該目標帳號將被注入所選備份的完整進度，且其原本的詢問碼保持不變。</p>
-          <input type="hidden" id="restore-record-id">
+        <!-- 分頁 2：首頁輪播圖管理 -->
+        <div id="admin-carousel-view" class="hidden">
+          <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; margin-bottom: 14px;">
+            <p class="transplant-hint" style="margin: 0; flex: 1; min-width: 240px;">
+              在此自訂首頁活動與遊戲輪播圖。可新增、修改標題、設定連結、上傳自訂圖片或輸入圖片網址、切換啟用/停用以及調整輪播順序。
+            </p>
+            <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+              <button type="button" id="btnAddCarouselSlide" class="btn-secondary" style="margin:0; padding: 6px 14px; font-size: 13px;">+ 新增項目</button>
+              <button type="button" id="btnResetCarousel" class="btn-secondary" style="margin:0; padding: 6px 14px; font-size: 13px;">恢復官方預設</button>
+              <button type="button" id="btnSaveCarousel" class="btn-success" style="margin:0; padding: 6px 18px; font-size: 13px; font-weight: bold;">儲存所有變更</button>
+            </div>
+          </div>
 
-          <div class="form-group" style="margin-bottom: 14px;">
-            <label>還原來源備份</label>
-            <div id="restore-source-summary"
-              style="font-weight: 600; padding: 8px; background: #fff; border: 1px solid var(--border); border-radius: 6px; font-size: 13px;">
+          <!-- 隱藏的檔案上傳 input -->
+          <input type="file" id="carouselFileInput" accept="image/png,image/jpeg,image/webp,image/gif,image/svg+xml" style="display: none;">
+
+          <!-- 輪播項目列表容器 -->
+          <div id="carousel-slides-editor" style="display: flex; flex-direction: column; gap: 14px; max-height: 540px; overflow-y: auto; padding-right: 4px;">
+            <div style="text-align: center; color: var(--muted); padding: 20px;">載入輪播圖設定中...</div>
+          </div>
+        </div>
+
+        <!-- 分頁 3：即時活動消息管理 -->
+        <div id="admin-news-view" class="hidden">
+          <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; margin-bottom: 14px;">
+            <p class="transplant-hint" style="margin: 0; flex: 1; min-width: 240px;">
+              在此自訂首頁「開始修改」按鈕下方的即時活動消息與官方新聞。支援新增消息、編輯標題、分類標籤、發布日期、上傳自訂橫幅或填寫圖片網址、設定跳轉連結與調整顯示順序。
+            </p>
+            <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+              <button type="button" id="btnAddNewsItem" class="btn-secondary" style="margin:0; padding: 6px 14px; font-size: 13px;">+ 新增消息</button>
+              <button type="button" id="btnResetNews" class="btn-secondary" style="margin:0; padding: 6px 14px; font-size: 13px;">恢復官方預設</button>
+              <button type="button" id="btnSaveNews" class="btn-success" style="margin:0; padding: 6px 18px; font-size: 13px; font-weight: bold;">儲存所有變更</button>
             </div>
           </div>
-          <div class="checkbox-item" style="margin-bottom: 14px;">
-            <label style="display: flex; align-items: center; gap: 8px; font-weight: 500; cursor: pointer;">
-              <input type="checkbox" id="restoreAutoShell" checked style="width: 16px; height: 16px;">
-              自動註冊全新空殼帳號 (免備空殼帳)
-            </label>
-          </div>
-          <div id="restoreManualInputs" class="hidden">
-            <div class="form-group" style="margin-bottom: 14px;">
-              <label for="restoreDstTC">目標空殼帳轉移號碼 (Target Transfer Code)</label>
-              <input type="text" id="restoreDstTC" placeholder="例如: abc123def">
-            </div>
-            <div class="form-group" style="margin-bottom: 14px;">
-              <label for="restoreDstCC">目標空殼帳認證號碼 (Target Confirmation Code)</label>
-              <input type="text" id="restoreDstCC" placeholder="例如: 1234">
-            </div>
-          </div>
-          <div class="form-group row" style="margin-bottom: 14px; display: flex; gap: 12px;">
-            <div class="field" style="flex: 1;">
-              <label for="restoreCountryCode">地區</label>
-              <select id="restoreCountryCode"
-                style="width:100%; padding:8px 10px; background:var(--input-bg); border:1px solid var(--border); border-radius:6px;">
-                <option value="en">EN (美/歐)</option>
-                <option value="tw" selected>TW (台版)</option>
-                <option value="jp">JP (日版)</option>
-                <option value="kr">KR (韓版)</option>
-              </select>
-            </div>
-            <div class="field" style="flex: 1;">
-              <label for="restoreGameVersion">版本</label>
-              <input type="text" id="restoreGameVersion" value="15.5.0"
-                style="width:100%; padding:8px 10px; background:var(--input-bg); border:1px solid var(--border); border-radius:6px;">
-            </div>
-          </div>
-          <div style="display: flex; gap: 10px; margin-top: 15px;">
-            <button id="btnCancelRestore" class="btn-secondary" style="margin-top:0; flex: 1;">取消</button>
-            <button id="btnStartRestore" class="btn-success" style="flex: 2;">開始複製並還原</button>
+
+          <!-- 隱藏的檔案上傳 input (News 專用) -->
+          <input type="file" id="newsFileInput" accept="image/png,image/jpeg,image/webp,image/gif,image/svg+xml" style="display: none;">
+
+          <!-- 消息項目列表容器 -->
+          <div id="news-items-editor" style="display: flex; flex-direction: column; gap: 14px; max-height: 540px; overflow-y: auto; padding-right: 4px;">
+            <div style="text-align: center; color: var(--muted); padding: 20px;">載入消息設定中...</div>
           </div>
         </div>
       </section>
@@ -1608,12 +2089,70 @@ header h1 {
           <span data-i18n="footer_github">GitHub 專案頁</span>
         </a>
         <span class="footer-sep">|</span>
-        <a href="https://github.com/thomas950321/BattleCats-Web-Editor" target="_blank" rel="noopener noreferrer" class="footer-link" data-i18n="footer_copyright">著作權聲明</a>
+        <a href="javascript:void(0);" id="btnCopyrightModal" class="footer-link" data-i18n="footer_copyright">著作權聲明</a>
         <span class="footer-sep">|</span>
-        <a href="https://github.com/thomas950321/BattleCats-Web-Editor" target="_blank" rel="noopener noreferrer" class="footer-link" data-i18n="footer_privacy">隱私權政策</a>
+        <a href="javascript:void(0);" id="btnDisclaimerModal" class="footer-link" data-i18n="footer_disclaimer">免責聲明</a>
       </div>
 
     </footer>
+
+    <!-- 免責聲明彈窗 (Disclaimer Modal) -->
+    <div id="disclaimerModal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="disclaimerModalTitle">
+      <div class="modal-content legal-modal-content">
+        <div class="legal-modal-header">
+          <div class="hero-top-indicator" aria-hidden="true" style="margin-bottom: 6px;"></div>
+          <h2 id="disclaimerModalTitle" class="legal-modal-title" data-i18n="disclaimer_modal_title">免責聲明</h2>
+        </div>
+        <div class="legal-modal-body">
+          <div class="legal-notice-box">
+            <div class="legal-item">
+              <span class="legal-item-badge" data-i18n="disclaimer_p1_title">【學術交流與技術研究】</span>
+              <p class="legal-item-text" data-i18n="disclaimer_p1_text">本專案僅供資訊技術研究、資料結構逆向工程學習與個人存檔安全備份用途，非以商業營利或破壞遊戲平衡為目的。</p>
+            </div>
+            <div class="legal-item">
+              <span class="legal-item-badge" data-i18n="disclaimer_p2_title">【合理使用與風險承擔】</span>
+              <p class="legal-item-text" data-i18n="disclaimer_p2_text">請務必遵守合理使用原則。過度修改遊戲數值（包含但不限於貓罐頭、票券、經驗值、角色加值等）極高機率觸發官方防作弊檢測，可能導致帳號遭暫時或永久封鎖，使用者需自行承擔相關風險與責任。</p>
+            </div>
+            <div class="legal-item">
+              <span class="legal-item-badge" data-i18n="disclaimer_p3_title">【無官方授權關係】</span>
+              <p class="legal-item-text" data-i18n="disclaimer_p3_text">本工具為社群開源獨立開發，與遊戲開發發行商 PONOS 株式會社（PONOS Corporation）無任何官方授權、合作或附屬關係。</p>
+            </div>
+            <div class="legal-item">
+              <span class="legal-item-badge" data-i18n="disclaimer_p4_title">【支持正版遊戲】</span>
+              <p class="legal-item-text" data-i18n="disclaimer_p4_text">請支持官方正版手遊《貓咪大戰爭》，尊重原廠開發成果，共同維護良好公平之社群環境。</p>
+            </div>
+          </div>
+        </div>
+        <div class="legal-modal-footer">
+          <button type="button" id="btnCloseDisclaimer" class="btn-primary" style="margin: 0; min-width: 140px;" data-i18n="modal_btn_understand">我已了解並同意</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 著作權聲明彈窗 (Copyright Modal) -->
+    <div id="copyrightModal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="copyrightModalTitle">
+      <div class="modal-content legal-modal-content">
+        <div class="legal-modal-header">
+          <div class="hero-top-indicator" aria-hidden="true" style="margin-bottom: 6px;"></div>
+          <h2 id="copyrightModalTitle" class="legal-modal-title" data-i18n="copyright_modal_title">著作權聲明</h2>
+        </div>
+        <div class="legal-modal-body">
+          <div class="legal-notice-box">
+            <div class="legal-item">
+              <span class="legal-item-badge" data-i18n="copyright_p1_title">【商標與智慧財產權】</span>
+              <p class="legal-item-text" data-i18n="copyright_p1_text">《貓咪大戰爭》（The Battle Cats / にゃんこ大戦争）之遊戲程式、角色肖像、美術圖像與註冊商標，其一切著作權均歸屬原著作權人 PONOS 株式會社（PONOS Corporation）所有。</p>
+            </div>
+            <div class="legal-item">
+              <span class="legal-item-badge" data-i18n="copyright_p2_title">【開源授權條款】</span>
+              <p class="legal-item-text" data-i18n="copyright_p2_text">本專案工具原始碼採 MIT License 開源協議釋出，僅供個人技術研究學習與備份使用。</p>
+            </div>
+          </div>
+        </div>
+        <div class="legal-modal-footer">
+          <button type="button" id="btnCloseCopyright" class="btn-primary" style="margin: 0; min-width: 140px;" data-i18n="modal_btn_close">關閉</button>
+        </div>
+      </div>
+    </div>
     <div id="notification" class="notification hidden"></div>
   </div>
 

@@ -1,0 +1,34 @@
+[
+  {
+    "id": "slide-1",
+    "title": "GO!GO! 貓咪大彈跳",
+    "image_url": "/static/images/img_game05_tw.webp",
+    "link_url": "",
+    "enabled": true,
+    "order": 1
+  },
+  {
+    "id": "slide-2",
+    "title": "貓咪大戰爭",
+    "image_url": "/static/images/img_game02_tw.webp",
+    "link_url": "",
+    "enabled": true,
+    "order": 2
+  },
+  {
+    "id": "slide-3",
+    "title": "Let’s Go Mightycat!",
+    "image_url": "/static/images/img_game01_tw.webp",
+    "link_url": "",
+    "enabled": true,
+    "order": 3
+  },
+  {
+    "id": "slide-4",
+    "title": "兩人一起！ 貓咪大戰爭",
+    "image_url": "/static/images/img_game07_tw.webp",
+    "link_url": "",
+    "enabled": true,
+    "order": 4
+  }
+]

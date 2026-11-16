@@ -2,6 +2,7 @@ import os
 import json
 from datetime import datetime, timezone, timedelta
 from typing import Dict, Any, Tuple, List
+from bc_editor_web import database
 
 CONFIG_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "system_config.json")
 
@@ -24,17 +25,27 @@ def get_today_str() -> str:
     return datetime.now(TZ_TW).strftime("%Y-%m-%d")
 
 def get_system_settings() -> Dict[str, Any]:
-    if not os.path.exists(CONFIG_FILE):
-        save_system_settings(DEFAULT_SYSTEM_SETTINGS)
-        return dict(DEFAULT_SYSTEM_SETTINGS)
+    data = None
+    if database.use_supabase:
+        remote = database.get_site_config("system_settings")
+        if isinstance(remote, dict) and len(remote) > 0:
+            data = remote
+        elif remote is None:
+            database.set_site_config("system_settings", DEFAULT_SYSTEM_SETTINGS)
+            data = dict(DEFAULT_SYSTEM_SETTINGS)
 
-    try:
-        with open(CONFIG_FILE, "r", encoding="utf-8") as f:
-            data = json.load(f)
-        if not isinstance(data, dict):
+    if data is None:
+        if not os.path.exists(CONFIG_FILE):
+            save_system_settings(DEFAULT_SYSTEM_SETTINGS)
+            return dict(DEFAULT_SYSTEM_SETTINGS)
+
+        try:
+            with open(CONFIG_FILE, "r", encoding="utf-8") as f:
+                data = json.load(f)
+            if not isinstance(data, dict):
+                data = DEFAULT_SYSTEM_SETTINGS
+        except Exception:
             data = DEFAULT_SYSTEM_SETTINGS
-    except Exception:
-        data = DEFAULT_SYSTEM_SETTINGS
 
     merged = dict(DEFAULT_SYSTEM_SETTINGS)
     merged.update(data)
@@ -55,10 +66,17 @@ def save_system_settings(settings: Dict[str, Any]) -> Dict[str, Any]:
     if clean["status"] not in ("normal", "maintenance", "closed"):
         clean["status"] = "normal"
 
-    temp_file = CONFIG_FILE + ".tmp"
-    with open(temp_file, "w", encoding="utf-8") as f:
-        json.dump(clean, f, ensure_ascii=False, indent=2)
-    os.replace(temp_file, CONFIG_FILE)
+    if database.use_supabase:
+        database.set_site_config("system_settings", clean)
+
+    try:
+        temp_file = CONFIG_FILE + ".tmp"
+        with open(temp_file, "w", encoding="utf-8") as f:
+            json.dump(clean, f, ensure_ascii=False, indent=2)
+        os.replace(temp_file, CONFIG_FILE)
+    except Exception as e:
+        print(f"[SYSTEM_SETTINGS] Local cache save failed: {e}", flush=True)
+
     return clean
 
 def check_inquiry_daily_limit(inquiry_code: str) -> Tuple[bool, str, int, int]:

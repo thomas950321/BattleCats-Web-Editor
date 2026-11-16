@@ -2,6 +2,7 @@ import os
 import json
 import uuid
 from typing import List, Dict, Any
+from bc_editor_web import database
 
 DEFAULT_NEWS = [
     {
@@ -39,17 +40,28 @@ DEFAULT_NEWS = [
 CONFIG_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "news_config.json")
 
 def get_news_list(active_only: bool = False) -> List[Dict[str, Any]]:
-    if not os.path.exists(CONFIG_FILE):
-        save_news_list(DEFAULT_NEWS)
-        return [n for n in DEFAULT_NEWS if n["enabled"]] if active_only else list(DEFAULT_NEWS)
+    news = None
+    if database.use_supabase:
+        remote_news = database.get_site_config("news_config")
+        if isinstance(remote_news, list) and len(remote_news) > 0:
+            news = remote_news
+        elif remote_news is None:
+            # 尚未在 Supabase 初始化，自動寫入預設值
+            database.set_site_config("news_config", DEFAULT_NEWS)
+            news = list(DEFAULT_NEWS)
 
-    try:
-        with open(CONFIG_FILE, "r", encoding="utf-8") as f:
-            news = json.load(f)
-        if not isinstance(news, list):
+    if news is None:
+        if not os.path.exists(CONFIG_FILE):
+            save_news_list(DEFAULT_NEWS)
+            return [n for n in DEFAULT_NEWS if n["enabled"]] if active_only else list(DEFAULT_NEWS)
+
+        try:
+            with open(CONFIG_FILE, "r", encoding="utf-8") as f:
+                news = json.load(f)
+            if not isinstance(news, list):
+                news = DEFAULT_NEWS
+        except Exception:
             news = DEFAULT_NEWS
-    except Exception:
-        news = DEFAULT_NEWS
 
     # 確保每個 news 具備預設 image_position
     for n in news:
@@ -88,10 +100,17 @@ def save_news_list(news_items: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
 
     clean_items.sort(key=lambda x: x["order"])
 
-    temp_file = CONFIG_FILE + ".tmp"
-    with open(temp_file, "w", encoding="utf-8") as f:
-        json.dump(clean_items, f, ensure_ascii=False, indent=2)
-    os.replace(temp_file, CONFIG_FILE)
+    if database.use_supabase:
+        database.set_site_config("news_config", clean_items)
+
+    try:
+        temp_file = CONFIG_FILE + ".tmp"
+        with open(temp_file, "w", encoding="utf-8") as f:
+            json.dump(clean_items, f, ensure_ascii=False, indent=2)
+        os.replace(temp_file, CONFIG_FILE)
+    except Exception as e:
+        print(f"[NEWS] Local cache save failed: {e}", flush=True)
+
     return clean_items
 
 def reset_news_list() -> List[Dict[str, Any]]:

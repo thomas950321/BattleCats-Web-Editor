@@ -20,3 +20,7 @@ uploads_history.log
 # Temp clone of reverse-skill
 reverse-skill/
 scratch/
+
+# User uploaded images
+bc_editor_web/static/images/uploads/*
+!bc_editor_web/static/images/uploads/.gitkeep

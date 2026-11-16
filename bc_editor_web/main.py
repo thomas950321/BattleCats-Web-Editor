@@ -90,10 +90,12 @@ async def global_exception_handler(request: Request, exc: Exception):
         content={"detail": user_msg, "request_id": request_id},
     )
 
-# 初始化核心數據
+# 初始化核心數據與資料庫
 @app.on_event("startup")
 async def startup_event():
     core.core_data.init_data()
+    from bc_editor_web import database
+    database.init_db()
 
 # 定期清理過期 session（每 5 分鐘）
 @app.on_event("startup")

@@ -59,7 +59,7 @@ if _allowed_origins:
 @app.middleware("http")
 async def add_security_headers(request: Request, call_next):
     response = await call_next(request)
-    response.headers.setdefault("Content-Security-Policy", "default-src 'self'; script-src 'self' https://cloud.umami.is; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'self'; frame-ancestors 'none'")
+    response.headers.setdefault("Content-Security-Policy", "default-src 'self'; script-src 'self' https://cloud.umami.is; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; frame-ancestors 'none'")
     response.headers.setdefault("X-Frame-Options", "DENY")
     response.headers.setdefault("X-Content-Type-Options", "nosniff")
     response.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
@@ -122,6 +122,21 @@ async def robots_txt():
 @app.get("/sitemap.xml", include_in_schema=False)
 async def sitemap_xml():
     return FileResponse(os.path.join(static_path, "sitemap.xml"), media_type="application/xml")
+
+@app.get("/sw.js", include_in_schema=False)
+async def service_worker():
+    return FileResponse(
+        os.path.join(static_path, "sw.js"),
+        media_type="application/javascript",
+        headers={"Service-Worker-Allowed": "/", "Cache-Control": "no-cache"}
+    )
+
+@app.get("/manifest.json", include_in_schema=False)
+async def manifest_json():
+    return FileResponse(
+        os.path.join(static_path, "manifest.json"),
+        media_type="application/manifest+json"
+    )
 
 @app.post("/login")
 async def login(credentials: SaveLogin, x_editor_password: Optional[str] = Header(None)):

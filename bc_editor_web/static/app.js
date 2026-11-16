@@ -1858,4 +1858,55 @@ document.addEventListener('DOMContentLoaded', () => {
         }
     });
 
+    // --- PWA Service Worker 註冊與安裝提示 ---
+    if ('serviceWorker' in navigator) {
+        window.addEventListener('load', () => {
+            navigator.serviceWorker.register('/sw.js', { scope: '/' })
+                .then(reg => {
+                    console.log('[PWA] Service Worker 註冊成功，Scope:', reg.scope);
+                })
+                .catch(err => {
+                    console.warn('[PWA] Service Worker 註冊失敗:', err);
+                });
+        });
+    }
+
+    let deferredInstallPrompt = null;
+    const btnInstallPwa = document.getElementById('btnInstallPwa');
+    const sepInstallPwa = document.getElementById('sepInstallPwa');
+
+    window.addEventListener('beforeinstallprompt', (e) => {
+        // 防止瀏覽器預設 Mini-infobar
+        e.preventDefault();
+        deferredInstallPrompt = e;
+        if (btnInstallPwa) {
+            btnInstallPwa.classList.remove('hidden');
+        }
+        if (sepInstallPwa) {
+            sepInstallPwa.classList.remove('hidden');
+        }
+    });
+
+    if (btnInstallPwa) {
+        btnInstallPwa.addEventListener('click', async (e) => {
+            e.preventDefault();
+            if (!deferredInstallPrompt) return;
+            deferredInstallPrompt.prompt();
+            const { outcome } = await deferredInstallPrompt.userChoice;
+            console.log('[PWA] 使用者安裝選擇:', outcome);
+            deferredInstallPrompt = null;
+            btnInstallPwa.classList.add('hidden');
+            if (sepInstallPwa) {
+                sepInstallPwa.classList.add('hidden');
+            }
+        });
+    }
+
+    window.addEventListener('appinstalled', () => {
+        console.log('[PWA] 應用程式已成功安裝');
+        if (btnInstallPwa) btnInstallPwa.classList.add('hidden');
+        if (sepInstallPwa) sepInstallPwa.classList.add('hidden');
+        deferredInstallPrompt = null;
+    });
+
 });

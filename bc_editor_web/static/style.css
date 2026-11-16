@@ -1136,7 +1136,8 @@ header h1 {
     text-decoration: underline;
 }
 
-.footer-gh-icon {
+.footer-gh-icon,
+.footer-ig-icon {
     width: 14px;
     height: 14px;
     vertical-align: middle;
@@ -1931,7 +1932,7 @@ div.hero-news-card {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    padding: 16px 20px;
+    padding: 14px 18px;
     border-bottom: 1.5px solid #f1f3f5;
     background: #fafbfc;
 }
@@ -1939,31 +1940,43 @@ div.hero-news-card {
 .nav-drawer-brand {
     display: flex;
     align-items: center;
-    gap: 10px;
-    font-size: 16px;
-    font-weight: 800;
-    color: #222222;
+}
+
+.nav-drawer-logo {
+    height: 44px;
+    max-width: 175px;
+    object-fit: contain;
+    display: block;
 }
 
 .nav-close-btn {
-    width: 32px;
-    height: 32px;
-    border: none;
-    background: #f1f3f5;
-    color: #4b5563;
-    border-radius: 50%;
-    font-size: 14px;
-    font-weight: 700;
+    width: 36px;
+    height: 36px;
+    border: 2px solid #f05a22;
+    background: #ffffff;
+    color: #f05a22;
+    border-radius: 9999px;
     display: flex;
     align-items: center;
     justify-content: center;
     cursor: pointer;
-    transition: background 0.15s ease, color 0.15s ease;
+    box-shadow: 0 2px 6px rgba(240, 90, 34, 0.15);
+    transition: transform 0.15s ease, background 0.15s ease, box-shadow 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+    padding: 0;
+    box-sizing: border-box;
+    flex-shrink: 0;
 }
 
 .nav-close-btn:hover {
-    background: #fee2e2;
-    color: #b91c1c;
+    background: #fff8f5;
+    color: #d94814;
+    border-color: #d94814;
+    transform: translateY(-1px);
+    box-shadow: 0 4px 10px rgba(240, 90, 34, 0.22);
+}
+
+.nav-close-btn:active {
+    transform: translateY(0);
 }
 
 .nav-drawer-nav {
@@ -1978,13 +1991,13 @@ div.hero-news-card {
 .nav-drawer-link {
     display: flex;
     align-items: center;
-    gap: 14px;
-    padding: 12px 16px;
-    border-radius: 10px;
+    justify-content: space-between;
+    padding: 13px 16px;
+    border-radius: 12px;
     color: #1f2937;
     text-decoration: none;
-    font-size: 15px;
-    font-weight: 600;
+    font-size: 16px;
+    font-weight: 700;
     transition: background 0.15s ease, color 0.15s ease, transform 0.12s ease;
     border: 1px solid transparent;
 }
@@ -1996,18 +2009,465 @@ div.hero-news-card {
     transform: translateX(3px);
 }
 
-.nav-drawer-icon {
-    display: flex;
+.nav-drawer-link-left {
+    display: inline-flex;
+    align-items: center;
+    gap: 12px;
+}
+
+.nav-drawer-paw {
+    display: inline-flex;
     align-items: center;
     justify-content: center;
     color: #f05a22;
+    flex-shrink: 0;
+}
+
+.nav-drawer-arrow {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    color: #f05a22;
+    flex-shrink: 0;
+    transition: transform 0.15s ease;
+}
+
+.nav-drawer-link:hover .nav-drawer-arrow {
+    transform: translateX(3px);
 }
 
 .nav-drawer-footer {
-    padding: 14px 20px;
-    border-top: 1px solid #f1f3f5;
-    font-size: 11px;
-    color: #9ca3af;
+    padding: 14px 18px 20px 18px;
+    border-top: 1.5px solid #f1f3f5;
+    background: #ffffff;
+    overflow: visible;
+}
+
+.nav-drawer-footer:has(.hidden),
+.nav-drawer-footer:empty {
+    display: none;
+}
+
+.nav-drawer-install-wrap {
+    position: relative;
+    width: 100%;
+    display: flex;
+    justify-content: center;
+    padding-top: 52px;
+}
+
+.nav-drawer-install-deco {
+    position: absolute;
+    bottom: 22px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 185px;
+    max-width: 86%;
+    line-height: 0;
+    pointer-events: none;
+    z-index: 1;
+    transition: transform 0.25s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+.nav-drawer-install-deco img {
+    width: 100%;
+    height: auto;
+    display: block;
+    filter: drop-shadow(0 2px 8px rgba(0, 0, 0, 0.08));
+}
+
+.nav-drawer-install-wrap:hover .nav-drawer-install-deco {
+    transform: translateX(-50%) translateY(-5px);
+}
+
+.nav-drawer-install-btn {
+    position: relative;
+    z-index: 2;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    padding: 13px 20px;
+    background-color: #ff9700;
+    color: #ffffff !important;
+    font-size: 16px;
+    font-weight: 900;
+    letter-spacing: 0.02em;
+    text-shadow: 0 1px 2px rgba(0, 0, 0, 0.15);
+    text-decoration: none;
+    border-radius: 9999px;
+    border: 2px solid #222222;
+    box-shadow: 0 4px 0 #222222;
+    cursor: pointer;
+    box-sizing: border-box;
+    transition: transform 0.12s ease, box-shadow 0.12s ease, background-color 0.15s ease;
+}
+
+.nav-drawer-install-btn:hover {
+    background-color: #ffa51f;
+    transform: translateY(1px);
+    box-shadow: 0 3px 0 #222222;
+    color: #ffffff !important;
+}
+
+.nav-drawer-install-btn:active {
+    background-color: #e68500;
+    transform: translateY(3px);
+    box-shadow: 0 0 0 #222222;
+}
+
+.nav-drawer-install-btn.hidden {
+    display: none !important;
+}
+
+/* ==========================================================================
+   指南/說明頁面風格系統 (Guide Pages Style System)
+   參照貓咪大戰爭入口風格：米白波點底、黑粗邊、立體卡片、日系排版
+   ========================================================================== */
+
+.guide-container {
+    width: 100%;
+    max-width: 860px;
+    margin: 0 auto;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    box-sizing: border-box;
+}
+
+/* 頂部導覽列 Header */
+.guide-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 4px 2px 8px 2px;
+}
+
+.guide-brand-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    text-decoration: none;
+    color: #222222;
+    font-weight: 800;
+    font-size: 1.15rem;
+    transition: opacity 0.15s ease;
+}
+
+.guide-brand-link:hover {
+    opacity: 0.85;
+}
+
+.guide-brand-link img {
+    width: 32px;
+    height: 32px;
+    object-fit: contain;
+}
+
+.guide-btn-back {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 8px 16px;
+    background: #FFFFFF;
+    color: #222222;
+    border: 2px solid #222222;
+    border-radius: 9999px;
+    font-size: 14px;
+    font-weight: 700;
+    text-decoration: none;
+    box-shadow: 0 3px 0 #222222;
+    transition: transform 0.12s ease, box-shadow 0.12s ease, background-color 0.15s ease;
+}
+
+.guide-btn-back:hover {
+    background: #FFF8E7;
+    transform: translateY(1px);
+    box-shadow: 0 2px 0 #222222;
+}
+
+.guide-btn-back:active {
+    transform: translateY(3px);
+    box-shadow: 0 0 0 #222222;
+}
+
+/* 三合一指南切換導覽列 (Guide Nav Tabs) */
+.guide-nav-bar {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 10px;
+    margin-bottom: 4px;
+}
+
+.guide-nav-item {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 12px 14px;
+    background: #FFFFFF;
+    border: 2px solid #222222;
+    border-radius: 14px;
+    box-shadow: 0 3px 0 #222222;
+    text-decoration: none;
+    color: #222222;
+    font-weight: 700;
+    font-size: 15px;
+    transition: all 0.15s ease;
+}
+
+.guide-nav-item:hover {
+    background: #FFFDF8;
+    border-color: #f05a22;
+    transform: translateY(-1px);
+    box-shadow: 0 4px 0 #222222;
+}
+
+.guide-nav-item.active {
+    background: #FFF4E5;
+    border: 2.5px solid #222222;
+    box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.05), 0 3px 0 #222222;
+    color: #d94814;
+}
+
+.guide-nav-item.active .guide-nav-icon {
+    color: #d94814;
+}
+
+/* 主文章卡片 */
+.guide-card {
+    background: #FFFFFF;
+    border: 2.5px solid #222222;
+    border-radius: 20px;
+    box-shadow: 0 6px 0 #222222;
+    padding: 36px 36px 44px 36px;
+    box-sizing: border-box;
+}
+
+/* 標題與內文排版 */
+.guide-title {
+    font-size: 1.7rem;
+    font-weight: 800;
+    color: #222222;
+    margin: 0 0 16px 0;
+    line-height: 1.35;
+    border-bottom: 3px solid #F6C825;
+    padding-bottom: 12px;
+}
+
+.guide-lead {
+    font-size: 15px;
+    line-height: 1.8;
+    color: #444444;
+    background: #FAF6EC;
+    border: 1.5px solid #E6D8BA;
+    border-radius: 12px;
+    padding: 16px 20px;
+    margin-bottom: 28px;
+}
+
+.guide-card h2 {
+    font-size: 1.25rem;
+    font-weight: 700;
+    color: #222222;
+    margin-top: 36px;
+    margin-bottom: 14px;
+    padding-left: 12px;
+    border-left: 5px solid #f05a22;
+    line-height: 1.4;
+}
+
+.guide-card p {
+    font-size: 15px;
+    line-height: 1.8;
+    color: #333333;
+    margin-top: 0;
+    margin-bottom: 16px;
+}
+
+.guide-card ul, .guide-card ol {
+    margin-top: 0;
+    margin-bottom: 18px;
+    padding-left: 22px;
+    font-size: 15px;
+    line-height: 1.8;
+    color: #333333;
+}
+
+.guide-card li {
+    margin-bottom: 8px;
+}
+
+.guide-card strong {
+    color: #1a1a1a;
+}
+
+.guide-card a {
+    color: #f05a22;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+    font-weight: 600;
+    transition: color 0.15s ease;
+}
+
+.guide-card a:hover {
+    color: #d94814;
+}
+
+/* 表格專用樣式 */
+.guide-table-wrap {
+    width: 100%;
+    overflow-x: auto;
+    margin: 22px 0;
+    border: 2px solid #222222;
+    border-radius: 12px;
+    box-shadow: 0 3px 0 #222222;
+}
+
+.guide-table {
+    width: 100%;
+    border-collapse: collapse;
+    background: #FFFFFF;
+    font-size: 14.5px;
+}
+
+.guide-table th {
+    background: #FAF0D7;
+    color: #222222;
+    padding: 12px 14px;
+    text-align: left;
+    font-weight: 700;
+    border-bottom: 2px solid #222222;
+    border-right: 1px solid #E6D8BA;
+    white-space: nowrap;
+}
+
+.guide-table th:last-child {
+    border-right: none;
+}
+
+.guide-table td {
+    padding: 11px 14px;
+    border-bottom: 1px solid #EEE5CF;
+    border-right: 1px solid #EEE5CF;
+    color: #333333;
+}
+
+.guide-table td:last-child {
+    border-right: none;
+}
+
+.guide-table tr:last-child td {
+    border-bottom: none;
+}
+
+.guide-table tr:nth-child(even) td {
+    background: #FFFDF8;
+}
+
+/* 底部 CTA 區域 */
+.guide-cta-box {
+    margin-top: 40px;
+    padding-top: 26px;
+    border-top: 2px dashed #E6D8BA;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 14px;
     text-align: center;
-    font-weight: 500;
+}
+
+.guide-btn-cta,
+.guide-card a.guide-btn-cta {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 13px 36px;
+    background-color: #ff9700 !important;
+    color: #ffffff !important;
+    font-size: 16px;
+    font-weight: 900;
+    letter-spacing: 0.02em;
+    text-shadow: 0 1px 2px rgba(0, 0, 0, 0.15);
+    text-decoration: none !important;
+    border: 2px solid #222222;
+    border-radius: 9999px;
+    box-shadow: 0 4px 0 #222222;
+    cursor: pointer;
+    transition: transform 0.12s ease, box-shadow 0.12s ease, background-color 0.15s ease;
+}
+
+.guide-btn-cta:hover,
+.guide-card a.guide-btn-cta:hover {
+    background-color: #ffa51f !important;
+    color: #ffffff !important;
+    text-decoration: none !important;
+    transform: translateY(2px);
+    box-shadow: 0 2px 0 #222222;
+}
+
+.guide-btn-cta:active,
+.guide-card a.guide-btn-cta:active {
+    background-color: #e68500 !important;
+    color: #ffffff !important;
+    text-decoration: none !important;
+    transform: translateY(4px);
+    box-shadow: 0 0 0 #222222;
+}
+
+.guide-footer-info {
+    font-size: 13px;
+    color: #777777;
+    text-align: center;
+    margin-top: 14px;
+    margin-bottom: 10px;
+}
+
+/* 手機版響應式適配 */
+@media (max-width: 640px) {
+    .guide-container {
+        padding: 0 2px;
+        gap: 12px;
+    }
+    .guide-card {
+        padding: 22px 16px 28px 16px;
+        border-radius: 16px;
+        box-shadow: 0 4px 0 #222222;
+    }
+    .guide-title {
+        font-size: 1.35rem;
+        margin-bottom: 12px;
+        padding-bottom: 10px;
+    }
+    .guide-lead {
+        font-size: 14px;
+        padding: 12px 14px;
+        margin-bottom: 20px;
+    }
+    .guide-card h2 {
+        font-size: 1.15rem;
+        margin-top: 26px;
+        padding-left: 10px;
+        border-left-width: 4px;
+    }
+    .guide-card p, .guide-card ul, .guide-card ol {
+        font-size: 14px;
+        line-height: 1.7;
+    }
+    .guide-nav-bar {
+        grid-template-columns: repeat(3, 1fr);
+        gap: 6px;
+    }
+    .guide-nav-item {
+        padding: 9px 6px;
+        font-size: 13px;
+        border-radius: 10px;
+        box-shadow: 0 2px 0 #222222;
+    }
+    .guide-brand-link {
+        font-size: 1rem;
+    }
+    .guide-btn-back {
+        padding: 6px 12px;
+        font-size: 13px;
+    }
 }

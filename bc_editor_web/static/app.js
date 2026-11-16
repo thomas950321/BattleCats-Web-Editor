@@ -2462,38 +2462,44 @@ document.addEventListener('DOMContentLoaded', () => {
     let deferredInstallPrompt = null;
     const btnInstallPwa = document.getElementById('btnInstallPwa');
     const sepInstallPwa = document.getElementById('sepInstallPwa');
+    const btnInstallPwaDrawer = document.getElementById('btnInstallPwaDrawer');
+
+    function updatePwaInstallVisibility(show) {
+        if (btnInstallPwa) btnInstallPwa.classList.toggle('hidden', !show);
+        if (sepInstallPwa) sepInstallPwa.classList.toggle('hidden', !show);
+        if (btnInstallPwaDrawer) btnInstallPwaDrawer.classList.toggle('hidden', !show);
+    }
+
+    async function handlePwaInstall(e) {
+        if (e) e.preventDefault();
+        if (!deferredInstallPrompt) return;
+        deferredInstallPrompt.prompt();
+        const { outcome } = await deferredInstallPrompt.userChoice;
+        console.log('[PWA] 使用者安裝選擇:', outcome);
+        deferredInstallPrompt = null;
+        updatePwaInstallVisibility(false);
+        if (typeof closeNavDrawer === 'function') {
+            closeNavDrawer();
+        }
+    }
 
     window.addEventListener('beforeinstallprompt', (e) => {
         // 防止瀏覽器預設 Mini-infobar
         e.preventDefault();
         deferredInstallPrompt = e;
-        if (btnInstallPwa) {
-            btnInstallPwa.classList.remove('hidden');
-        }
-        if (sepInstallPwa) {
-            sepInstallPwa.classList.remove('hidden');
-        }
+        updatePwaInstallVisibility(true);
     });
 
     if (btnInstallPwa) {
-        btnInstallPwa.addEventListener('click', async (e) => {
-            e.preventDefault();
-            if (!deferredInstallPrompt) return;
-            deferredInstallPrompt.prompt();
-            const { outcome } = await deferredInstallPrompt.userChoice;
-            console.log('[PWA] 使用者安裝選擇:', outcome);
-            deferredInstallPrompt = null;
-            btnInstallPwa.classList.add('hidden');
-            if (sepInstallPwa) {
-                sepInstallPwa.classList.add('hidden');
-            }
-        });
+        btnInstallPwa.addEventListener('click', handlePwaInstall);
+    }
+    if (btnInstallPwaDrawer) {
+        btnInstallPwaDrawer.addEventListener('click', handlePwaInstall);
     }
 
     window.addEventListener('appinstalled', () => {
         console.log('[PWA] 應用程式已成功安裝');
-        if (btnInstallPwa) btnInstallPwa.classList.add('hidden');
-        if (sepInstallPwa) sepInstallPwa.classList.add('hidden');
+        updatePwaInstallVisibility(false);
         deferredInstallPrompt = null;
     });
 

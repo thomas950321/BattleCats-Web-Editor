@@ -39,54 +39,128 @@
 </script>
 </head>
 <body>
-<nav><a href="/">貓咪大戰爭線上修改器</a> ｜ <a href="/guide/transfer-code">引繼碼教學</a> ｜ <a href="/faq">常見問題</a></nav>
-<main>
-<h1>貓咪大戰爭修改會被鎖嗎？</h1>
-<p>先講結論：<strong>會有可能。任何修改都有封號風險，沒有 100% 安全的做法。</strong>
-工具內建的安全上限，只是把數值限制在看起來合理的範圍，降低被偵測的機率，不是保證不被鎖。
-官方也說明：使用官方帳號綁定／機種變更以外的方式來轉移資料，官方不保證遊戲能正常運作。</p>
+<div class="guide-container">
+  <header class="guide-header">
+    <a href="/" class="guide-brand-link">
+      <img src="/static/images/cat.png" alt="貓咪大戰爭">
+      <span>貓咪大戰爭線上修改器</span>
+    </a>
+    <a href="/" class="guide-btn-back">
+      <span>←</span>
+      <span>返回修改器</span>
+    </a>
+  </header>
 
-<h2>工具內建的安全上限表</h2>
-<p>以下是工具目前的建議上限，以工具實際顯示的數值為準（2026-11-16 對照 live 站確認）。
-超過上限的數字工具不會讓你輸入，但「在上限內」不等於「安全」，只是相對合理。</p>
-<table>
-<tr><th>項目</th><th>建議上限</th><th>備註</th></tr>
-<tr><td>貓罐頭</td><td>45,000</td><td></td></tr>
-<tr><td>XP</td><td>99,999,999</td><td></td></tr>
-<tr><td>NP（本能點數）</td><td>9,999</td><td></td></tr>
-<tr><td>統率力首領旗</td><td>999</td><td></td></tr>
-<tr><td>銀券</td><td>999</td><td></td></tr>
-<tr><td>金券</td><td>299</td><td>高風險，不要拉滿</td></tr>
-<tr><td>白金碎片</td><td>99</td><td>比直接改白金券安全</td></tr>
-<tr><td>白金券</td><td>9</td><td>高風險，工具建議改碎片就好</td></tr>
-<tr><td>傳說券</td><td>4</td><td>極高風險</td></tr>
-<tr><td>戰鬥道具、喵力達（各項）</td><td>9,999</td><td></td></tr>
-</table>
+  <nav class="guide-nav-bar" aria-label="指南導覽">
+    <a href="/guide/transfer-code" class="guide-nav-item">
+      <span>引繼碼教學</span>
+    </a>
+    <a href="/faq" class="guide-nav-item">
+      <span>常見問題</span>
+    </a>
+    <a href="/guide/safety" class="guide-nav-item active">
+      <span>安全與上限</span>
+    </a>
+  </nav>
 
-<h2>高風險項目：白金券、傳說券、金券</h2>
-<p>最容易出問題的是票券類。白金券上限只有 9，工具直接標示高風險，建議改白金碎片就好；
-傳說券上限 4，標示極高風險；金券上限 299，也不要拉滿。
-另外要注意「合理性」：等級排行、貓咪等級、關卡進度如果跟實際遊玩進度對不上，
-例如剛開局就有全滿的傳說貓，比單一數字超標更容易被注意到。</p>
+  <main class="guide-card">
+    <h1 class="guide-title">貓咪大戰爭修改會被鎖嗎？安全與上限說明</h1>
+    <div class="guide-lead">
+      先講結論：<strong>會有可能。任何修改都有封號風險，沒有 100% 安全的做法。</strong>
+      工具內建的安全上限，只是把數值限制在看起來合理的範圍，降低被偵測的機率，不是保證不被鎖。
+      官方也說明：使用官方帳號綁定／機種變更以外的方式來轉移資料，官方不保證遊戲能正常運作。
+    </div>
 
-<h2>降低風險的做法</h2>
-<ul>
-<li><strong>先記錄原始狀態：</strong>伺服器為了帳號隱私與安全不留存存檔資料；若是數值類可逆修改請自行記錄以利重改，不可逆項目操作前務必謹慎。</li>
-<li><strong>用分身帳號測試：</strong>不要直接在主力帳號亂改高風險項目，先用分身帳號試一次流程。</li>
-<li><strong>只改需要的項目：</strong>一次不要全改，能少改就少改，改完先進遊戲確認數值與進度正常。</li>
-<li><strong>不要拉滿高風險票券：</strong>白金券、傳說券、金券留一點餘地，照工具的建議上限走。</li>
-<li><strong>改完檢查診斷結果：</strong>工具內建安全性診斷，改完看一次診斷結果再回手機。</li>
-</ul>
+    <h2>工具內建的安全上限表</h2>
+    <p>以下是工具目前的建議上限，以工具實際顯示的數值為準。超過上限的數字工具不會讓你輸入，但「在上限內」不等於「安全」，只是相對合理。</p>
+    
+    <div class="guide-table-wrap">
+      <table class="guide-table">
+        <thead>
+          <tr>
+            <th>項目</th>
+            <th>建議上限</th>
+            <th>風險說明與備註</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><strong>貓罐頭</strong></td>
+            <td>45,000</td>
+            <td>正常安全範圍，不要超過此值</td>
+          </tr>
+          <tr>
+            <td><strong>XP（經驗值）</strong></td>
+            <td>99,999,999</td>
+            <td>遊戲內儲存上限</td>
+          </tr>
+          <tr>
+            <td><strong>NP（本能點數）</strong></td>
+            <td>9,999</td>
+            <td>安全建議值</td>
+          </tr>
+          <tr>
+            <td><strong>統率力首領旗</strong></td>
+            <td>999</td>
+            <td>正常安全範圍</td>
+          </tr>
+          <tr>
+            <td><strong>銀券（一般轉蛋券）</strong></td>
+            <td>999</td>
+            <td>正常安全範圍</td>
+          </tr>
+          <tr>
+            <td><strong>金券（稀有轉蛋券）</strong></td>
+            <td>299</td>
+            <td><span style="color:#d94814; font-weight:700;">高風險</span>，切勿一次拉滿</td>
+          </tr>
+          <tr>
+            <td><strong>白金碎片</strong></td>
+            <td>99</td>
+            <td>比直接改白金券安全</td>
+          </tr>
+          <tr>
+            <td><strong>白金券</strong></td>
+            <td>9</td>
+            <td><span style="color:#d94814; font-weight:700;">高風險</span>，建議改碎片就好</td>
+          </tr>
+          <tr>
+            <td><strong>傳說券</strong></td>
+            <td>4</td>
+            <td><span style="color:#c5221f; font-weight:700;">極高風險</span>，盡可能避免修改</td>
+          </tr>
+          <tr>
+            <td><strong>戰鬥道具、喵力達（各項）</strong></td>
+            <td>9,999</td>
+            <td>正常安全範圍</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
 
-<h2>改錯了怎麼辦？</h2>
-<p>為了保障使用者帳號安全與隱私，伺服器不儲存或備份您的存檔。如果是數值類可逆修改（如道具、貓咪數量等），可直接重新輸入正確數值並再次修改上傳；若是關卡進度等不可逆項目則無法還原。先學會正確拿引繼碼也很重要，
-看<a href="/guide/transfer-code">引繼碼教學</a>，其他問題看<a href="/faq">常見問題</a>。</p>
+    <h2>高風險項目：白金券、傳說券、金券</h2>
+    <p>最容易出問題的是票券類。白金券上限只有 9，工具直接標示高風險，建議改白金碎片就好；傳說券上限 4，標示極高風險；金券上限 299，也不要拉滿。另外要注意「合理性」：等級排行、貓咪等級、關卡進度如果跟實際遊玩進度對不上，例如剛開局就有全滿的傳說貓，比單一數字超標更容易被注意到。</p>
 
-<h2>免責聲明</h2>
-<p>本工具為玩家自製的線上工具，與 PONOS 官方無關。修改有封號風險，請自行評估，
-建議先備份、不要在主力帳號亂改高風險項目。安全上限是工具的建議值，官方沒有公布偵測標準，
-沒有任何做法可以保證不被鎖。</p>
-<p><a href="/">去線上修改器 →</a></p>
-</main>
+    <h2>降低風險的做法</h2>
+    <ul>
+      <li><strong>先記錄原始狀態：</strong>伺服器為了帳號隱私與安全不留存存檔資料；若是數值類可逆修改請自行記錄以利重改，不可逆項目操作前務必謹慎。</li>
+      <li><strong>用分身帳號測試：</strong>不要直接在主力帳號亂改高風險項目，先用分身帳號試一次流程。</li>
+      <li><strong>只改需要的項目：</strong>一次不要全改，能少改就少改，改完先進遊戲確認數值與進度正常。</li>
+      <li><strong>不要拉滿高風險票券：</strong>白金券、傳說券、金券留一點餘地，照工具的建議上限走。</li>
+      <li><strong>改完檢查診斷結果：</strong>工具內建安全性診斷，改完看一次診斷結果再回手機。</li>
+    </ul>
+
+    <h2>改錯了怎麼辦？</h2>
+    <p>為了保障使用者帳號安全與隱私，伺服器不儲存或備份您的存檔。如果是數值類可逆修改（如道具、貓咪數量等），可直接重新輸入正確數值並再次修改上傳；若是關卡進度等不可逆項目則無法還原。先學會正確拿引繼碼也很重要，看<a href="/guide/transfer-code">引繼碼教學</a>，其他問題看<a href="/faq">常見問題</a>。</p>
+
+    <h2>免責聲明</h2>
+    <p>本工具為玩家自製的線上工具，與 PONOS 官方無關。修改有封號風險，請自行評估，建議先備份、不要在主力帳號亂改高風險項目。安全上限是工具的建議值，官方沒有公布偵測標準，沒有任何做法可以保證不被鎖。</p>
+
+    <div class="guide-cta-box">
+      <a href="/" class="guide-btn-cta">前往線上修改器</a>
+      <div class="guide-footer-info">玩家自製輔助工具</div>
+    </div>
+  </main>
+</div>
 </body>
 </html>

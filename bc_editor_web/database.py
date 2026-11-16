@@ -56,6 +56,15 @@ def init_db():
             summary TEXT
         )
     """)
+    cursor.execute("""
+        CREATE TABLE IF NOT EXISTS inquiry_daily_usage (
+            inquiry_code TEXT NOT NULL,
+            usage_date TEXT NOT NULL,
+            count INTEGER DEFAULT 1,
+            last_used_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+            PRIMARY KEY (inquiry_code, usage_date)
+        )
+    """)
     conn.commit()
     conn.close()
 
@@ -237,3 +246,80 @@ def toggle_pin_record(record_id: int):
         conn.commit()
         conn.close()
     return new_pinned
+
+
+# --- 詢問碼每日使用次數限制 (Inquiry Code Daily Limit) ---
+
+def get_inquiry_daily_count(inquiry_code: str, date_str: str) -> int:
+    if not inquiry_code:
+        return 0
+    conn = get_db_connection()
+    cursor = conn.cursor()
+    cursor.execute(
+        "SELECT count FROM inquiry_daily_usage WHERE inquiry_code = ? AND usage_date = ?",
+        (inquiry_code, date_str)
+    )
+    row = cursor.fetchone()
+    conn.close()
+    return int(row["count"]) if row else 0
+
+def increment_inquiry_daily_count(inquiry_code: str, date_str: str) -> int:
+    if not inquiry_code:
+        return 1
+    conn = get_db_connection()
+    cursor = conn.cursor()
+    cursor.execute("""
+        INSERT INTO inquiry_daily_usage (inquiry_code, usage_date, count, last_used_at)
+        VALUES (?, ?, 1, CURRENT_TIMESTAMP)
+        ON CONFLICT(inquiry_code, usage_date) DO UPDATE SET
+            count = count + 1,
+            last_used_at = CURRENT_TIMESTAMP
+    """, (inquiry_code, date_str))
+    conn.commit()
+    cursor.execute(
+        "SELECT count FROM inquiry_daily_usage WHERE inquiry_code = ? AND usage_date = ?",
+        (inquiry_code, date_str)
+    )
+    row = cursor.fetchone()
+    conn.close()
+    return int(row["count"]) if row else 1
+
+def get_today_inquiry_usage(date_str: str) -> list:
+    conn = get_db_connection()
+    cursor = conn.cursor()
+    cursor.execute(
+        "SELECT inquiry_code, usage_date, count, last_used_at FROM inquiry_daily_usage WHERE usage_date = ? ORDER BY last_used_at DESC",
+        (date_str,)
+    )
+    rows = cursor.fetchall()
+    conn.close()
+    return [
+        {
+            "inquiry_code": r["inquiry_code"],
+            "usage_date": r["usage_date"],
+            "count": r["count"],
+            "last_used_at": r["last_used_at"]
+        }
+        for r in rows
+    ]
+
+def reset_inquiry_daily_usage(inquiry_code: str = None, date_str: str = None):
+    conn = get_db_connection()
+    cursor = conn.cursor()
+    if inquiry_code and date_str:
+        cursor.execute("DELETE FROM inquiry_daily_usage WHERE inquiry_code = ? AND usage_date = ?", (inquiry_code, date_str))
+    elif date_str:
+        cursor.execute("DELETE FROM inquiry_daily_usage WHERE usage_date = ?", (date_str,))
+    elif inquiry_code:
+        cursor.execute("DELETE FROM inquiry_daily_usage WHERE inquiry_code = ?", (inquiry_code,))
+    else:
+        cursor.execute("DELETE FROM inquiry_daily_usage")
+    conn.commit()
+    conn.close()
+
+# 本地 SQLite 自動初始化資料庫表
+if not use_supabase:
+    try:
+        init_db()
+    except Exception as _e:
+        print(f"[DATABASE] Auto init_db failed: {_e}", flush=True)

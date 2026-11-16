@@ -51,6 +51,11 @@ def get_news_list(active_only: bool = False) -> List[Dict[str, Any]]:
     except Exception:
         news = DEFAULT_NEWS
 
+    # 確保每個 news 具備預設 image_position
+    for n in news:
+        if isinstance(n, dict) and "image_position" not in n:
+            n["image_position"] = "center"
+
     news.sort(key=lambda x: x.get("order", 0))
 
     if active_only:
@@ -65,6 +70,7 @@ def save_news_list(news_items: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
         date = str(item.get("date") or "").strip()
         title = str(item.get("title") or "未命名消息").strip()
         img_url = str(item.get("image_url") or "").strip()
+        img_pos = str(item.get("image_position") or "center").strip()
         link_url = str(item.get("link_url") or "").strip()
         enabled = bool(item.get("enabled", True))
         order = int(item.get("order") if item.get("order") is not None else (idx + 1))
@@ -74,6 +80,7 @@ def save_news_list(news_items: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
             "date": date,
             "title": title,
             "image_url": img_url,
+            "image_position": img_pos,
             "link_url": link_url,
             "enabled": enabled,
             "order": order,

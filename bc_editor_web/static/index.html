@@ -407,55 +407,59 @@ button:active {
     box-shadow: 0 2px 0 #1B8A46;
 }
 
-/* 分頁選單 */
-.tabs {
-    display: flex;
-    gap: 8px;
-    margin-bottom: -3px;
+/* 分頁選單 (儀表板分頁切換器) */
+.tabs.dashboard-tabs {
+    display: inline-flex;
+    background: #EDEAE1;
+    border: 3px solid #222222;
+    border-radius: 9999px;
+    padding: 4px;
+    gap: 6px;
+    margin-bottom: 16px;
+    box-shadow: 0 4px 0 #222222;
     position: relative;
     z-index: 2;
-    border-bottom: none;
-    padding-bottom: 0;
+}
+
+.dashboard-tabs .tab-btn {
+    border: 2px solid transparent;
+    background: transparent;
+    border-radius: 9999px;
+    padding: 9px 28px;
+    font-size: 0.95rem;
+    font-weight: 800;
+    color: #555555;
+    cursor: pointer;
+    top: 0;
+    transition: all 0.15s ease;
+    box-shadow: none;
+    user-select: none;
+}
+
+.dashboard-tabs .tab-btn:hover {
+    color: #222222;
+    background: rgba(255, 255, 255, 0.7);
+}
+
+.dashboard-tabs .tab-btn.active {
+    background: #F6C825;
+    color: #222222;
+    border: 2px solid #222222;
+    box-shadow: 0 2px 0 #222222;
+}
+
+.dashboard-tabs .tab-btn[data-tab="advanced"].active {
+    background: #FF9700;
+    color: #FFFFFF;
+    border: 2px solid #222222;
+    box-shadow: 0 2px 0 #222222;
 }
 
 .tab-content.card {
-    border-top-left-radius: 0 !important;
+    border-radius: var(--radius-lg) !important;
+    margin-top: 0 !important;
     position: relative;
     z-index: 1;
-}
-
-.tab-btn {
-    background: #EDEAE1;
-    color: #555555;
-    padding: 10px 24px;
-    font-size: 0.95rem;
-    font-weight: 800;
-    border: var(--border-thick);
-    border-bottom: none;
-    border-radius: 16px 16px 0 0;
-    box-shadow: none;
-    position: relative;
-    top: 3px;
-    cursor: pointer;
-    transition: all 0.15s;
-}
-
-.tab-btn:hover {
-    background: #F8F6F0;
-    color: var(--ink-black);
-}
-
-.tab-btn.active {
-    background: #FFFFFF;
-    color: var(--ink-black);
-    border-bottom: 3px solid #FFFFFF;
-    box-shadow: 0 -4px 0 var(--cat-gold);
-}
-
-.tab-btn[data-tab="advanced"].active {
-    background: #FFFFFF !important;
-    color: var(--ink-black) !important;
-    box-shadow: 0 -4px 0 var(--cat-red) !important;
 }
 
 /* 格線配置 */
@@ -1008,17 +1012,19 @@ header h1 {
         font-size: 0.95rem;
     }
 
-    .tabs {
+    .tabs.dashboard-tabs {
+        display: flex;
         width: 100%;
-        margin-bottom: -3px;
-        gap: 6px;
+        box-sizing: border-box;
+        gap: 4px;
+        margin-bottom: 14px;
     }
 
-    .tab-btn {
+    .dashboard-tabs .tab-btn {
         flex: 1;
+        padding: 9px 8px;
+        font-size: 13.5px;
         text-align: center;
-        padding: 9px 6px;
-        font-size: 14px;
     }
 
     .grid {
@@ -1529,7 +1535,13 @@ header h1 {
   <div id="app">
     <header>
       <div class="header-top-row">
-        <h1 class="header-app-title" data-i18n="app_title">貓咪大戰爭線上道具修改器</h1>
+        <!-- 左上角漢堡導覽按鈕 -->
+        <button id="navToggleBtn" type="button" class="nav-toggle-btn" aria-label="選單導覽" aria-expanded="false" title="開啟導覽選單">
+          <span class="hamburger-line"></span>
+          <span class="hamburger-line"></span>
+          <span class="hamburger-line"></span>
+        </button>
+
         <div class="lang-dropdown-wrap" id="langDropdownWrap">
           <button id="langToggleBtn" type="button" class="lang-toggle-btn" aria-expanded="false">
             <img src="/static/images/icon_language.svg" alt="" width="18" height="18">
@@ -1876,15 +1888,22 @@ header h1 {
             </div>
             <div class="adv-card" style="grid-column: 1 / -1;">
               <h4 data-i18n="sec_other_params">其他參數設定</h4>
+
+              <div class="sub-section" style="margin-top: 0; margin-bottom: 16px; background: #FFFDF8;">
+                <h4 data-i18n="label_labyrinth" style="margin: 0 0 10px 0; font-size: 1rem; font-weight: 900;">地下迷宮獎牌 (各項上限 9,999)</h4>
+                <div id="labyrinthMedalsGrid" class="flex-grid" style="margin-top: 0;"></div>
+              </div>
+
               <div class="grid" style="grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));">
-                <div class="input-item" style="grid-column: 1 / -1;">
-                  <label data-i18n="label_labyrinth">迷宮獎牌</label>
-                  <div id="labyrinthMedalsGrid" class="flex-grid" style="margin-top: 5px;"></div>
-                </div>
                 <div class="input-item">
                   <label data-i18n="label_play_time">遊戲時數 (小時)</label>
                   <input type="number" id="playTime" min="0" placeholder="0">
                   <small class="tip" data-i18n="tip_play_time">建議與存檔進度相符</small>
+                </div>
+                <div class="input-item">
+                  <label data-i18n="label_gold_pass_renewal">黃金會員續費次數</label>
+                  <input type="number" id="goldPassRenewalTimes" min="0" max="99999" placeholder="0">
+                  <small class="tip" data-i18n="tip_gold_pass_renewal">累計購買／續訂月數 (0 為重置或未購買)</small>
                 </div>
               </div>
             </div>
@@ -1959,25 +1978,43 @@ header h1 {
           <button type="button" id="tabBtnHistory" class="admin-tab-btn active">存檔歷史資料庫</button>
           <button type="button" id="tabBtnCarousel" class="admin-tab-btn">首頁輪播圖管理</button>
           <button type="button" id="tabBtnNews" class="admin-tab-btn">即時活動消息管理</button>
+          <button type="button" id="tabBtnSystemSettings" class="admin-tab-btn">系統狀態與次數限制</button>
         </div>
 
         <!-- 分頁 1：存檔歷史紀錄 -->
         <div id="admin-history-view">
-          <p class="transplant-hint" style="margin-bottom: 16px;">
-            在此可以查看每次修改上傳後的帳號存檔紀錄。您可以將舊紀錄還原/複製至一個新的空殼帳號中，除詢問碼 (Inquiry Code) 外完全複製進度與等級。
-          </p>
 
-          <!-- 搜尋框 -->
-          <div style="margin-bottom: 16px; position: relative;">
-            <input type="text" id="historySearch" placeholder="請輸入詢問碼 (Inquiry Code) 來搜尋帳號..."
-              style="width: 100%; padding: 10px 40px 10px 10px; border-radius: 8px; border: 1px solid var(--border); font-size: 14px; background: #fff;">
-            <svg
-              style="position: absolute; right: 12px; top: 50%; transform: translateY(-50%); width: 20px; height: 20px; fill: #b0b5ba; pointer-events: none;"
-              focusable="false" viewBox="0 0 24 24" aria-hidden="true">
-              <path
-                d="M15.5 14h-.79l-.28-.27C15.41 12.59 16 11.11 16 9.5 16 5.91 13.09 3 9.5 3S3 5.91 3 9.5 5.91 16 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z">
-              </path>
-            </svg>
+          <!-- 搜尋框與等級篩選控制列 -->
+          <div style="margin-bottom: 16px;">
+            <div style="position: relative; margin-bottom: 10px;">
+              <input type="text" id="historySearch" placeholder="請輸入詢問碼、帳號等級或等級區間 (如 17648, 15000-18000, >10000)..."
+                style="width: 100%; padding: 10px 40px 10px 12px; border-radius: 8px; border: 1px solid var(--border); font-size: 14px; background: #fff; box-sizing: border-box;">
+              <svg
+                style="position: absolute; right: 12px; top: 50%; transform: translateY(-50%); width: 20px; height: 20px; fill: #b0b5ba; pointer-events: none;"
+                focusable="false" viewBox="0 0 24 24" aria-hidden="true">
+                <path
+                  d="M15.5 14h-.79l-.28-.27C15.41 12.59 16 11.11 16 9.5 16 5.91 13.09 3 9.5 3S3 5.91 3 9.5 5.91 16 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z">
+                </path>
+              </svg>
+            </div>
+            <div style="display: flex; gap: 10px; align-items: center; flex-wrap: wrap; font-size: 13px; color: var(--text);">
+              <span style="font-weight: 600; color: var(--muted); display: flex; align-items: center; gap: 4px;">
+                等級區間：
+              </span>
+              <div style="display: flex; align-items: center; gap: 6px;">
+                <input type="number" id="historyRankMin" placeholder="最低等級" style="width: 105px; padding: 6px 8px; border: 1px solid var(--border); border-radius: 6px; font-size: 12px; background: white;">
+                <span>~</span>
+                <input type="number" id="historyRankMax" placeholder="最高等級" style="width: 105px; padding: 6px 8px; border: 1px solid var(--border); border-radius: 6px; font-size: 12px; background: white;">
+              </div>
+              <div style="display: flex; gap: 5px; align-items: center; flex-wrap: wrap;">
+                <button type="button" class="btn-rank-quick" data-min="1" data-max="5000" style="padding: 4px 8px; font-size: 11px; border-radius: 4px; border: 1px solid var(--border); background: #f8fafc; cursor: pointer;">1~5,000</button>
+                <button type="button" class="btn-rank-quick" data-min="5001" data-max="10000" style="padding: 4px 8px; font-size: 11px; border-radius: 4px; border: 1px solid var(--border); background: #f8fafc; cursor: pointer;">5,001~10,000</button>
+                <button type="button" class="btn-rank-quick" data-min="10001" data-max="15000" style="padding: 4px 8px; font-size: 11px; border-radius: 4px; border: 1px solid var(--border); background: #f8fafc; cursor: pointer;">10,001~15,000</button>
+                <button type="button" class="btn-rank-quick" data-min="15001" data-max="" style="padding: 4px 8px; font-size: 11px; border-radius: 4px; border: 1px solid var(--border); background: #f8fafc; cursor: pointer;">15,001 以上</button>
+                <button type="button" id="btnClearRankFilter" style="padding: 4px 8px; font-size: 11px; border-radius: 4px; border: 1px solid #fecaca; background: #fef2f2; color: #b91c1c; cursor: pointer;">清除篩選</button>
+              </div>
+              <div id="historyFilterCount" style="margin-left: auto; font-size: 12px; color: var(--muted); font-weight: 600;"></div>
+            </div>
           </div>
 
           <!-- 歷史紀錄列表 -->
@@ -2082,6 +2119,126 @@ header h1 {
             <div style="text-align: center; color: var(--muted); padding: 20px;">載入消息設定中...</div>
           </div>
         </div>
+
+        <!-- 分頁 4：系統狀態與次數限制 -->
+        <div id="admin-settings-view" class="hidden">
+          <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; margin-bottom: 16px;">
+            <p class="transplant-hint" style="margin: 0; flex: 1; min-width: 240px;">
+              在此控制修改器的營運狀態（正常、維護中、暫停開放）與公告內容，並可啟用同個詢問碼（同隻帳號）每日免費修改次數上限。
+            </p>
+            <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+              <button type="button" id="btnResetDailyLimits" class="btn-danger" style="margin:0; padding: 6px 14px; font-size: 13px;">重設今日使用紀錄</button>
+              <button type="button" id="btnSaveSystemSettings" class="btn-success" style="margin:0; padding: 6px 18px; font-size: 13px; font-weight: bold;">儲存系統設定</button>
+            </div>
+          </div>
+
+          <!-- 系統營運狀態卡片 -->
+          <div class="card" style="margin-bottom: 16px; background: rgba(0, 0, 0, 0.15); border: 1px solid var(--border-color); padding: 16px;">
+            <h3 style="margin-top: 0; margin-bottom: 12px; font-size: 16px;">修改器營運狀態</h3>
+            <div style="display: flex; flex-direction: column; gap: 14px;">
+              <div style="display: flex; gap: 20px; flex-wrap: wrap; align-items: center;">
+                <label style="display: flex; align-items: center; gap: 6px; cursor: pointer; font-weight: 500;">
+                  <input type="radio" name="adminSystemStatus" value="normal" checked>
+                  <span style="color: #2ECC71;">正常營運 (允許使用)</span>
+                </label>
+                <label style="display: flex; align-items: center; gap: 6px; cursor: pointer; font-weight: 500;">
+                  <input type="radio" name="adminSystemStatus" value="maintenance">
+                  <span style="color: #E67E22;">伺服器維護中 (暫停使用)</span>
+                </label>
+                <label style="display: flex; align-items: center; gap: 6px; cursor: pointer; font-weight: 500;">
+                  <input type="radio" name="adminSystemStatus" value="closed">
+                  <span style="color: #E74C3C;">暫停開放</span>
+                </label>
+              </div>
+
+              <div>
+                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px;">
+                  <label for="adminMaintenanceMsg" style="font-size: 13px; color: var(--muted); font-weight: 500;">維護 / 暫停開放提示訊息：</label>
+                  <div style="display: flex; gap: 6px;">
+                    <button type="button" id="btnPresetMaint" class="btn-secondary" style="margin: 0; padding: 2px 8px; font-size: 11px;">填入維護預設</button>
+                    <button type="button" id="btnPresetClosed" class="btn-secondary" style="margin: 0; padding: 2px 8px; font-size: 11px;">填入暫停開放預設</button>
+                  </div>
+                </div>
+                <textarea id="adminMaintenanceMsg" rows="2" style="width: 100%; box-sizing: border-box; resize: vertical;" placeholder="伺服器維護暫停開放，請稍後再試。"></textarea>
+                <small style="color: var(--muted); display: block; margin-top: 4px;">當狀態非正常營運時，使用者點擊首頁「開始修改」或嘗試載入存檔時，將跳出此提示訊息並阻止操作。</small>
+              </div>
+            </div>
+          </div>
+
+          <!-- 修改功能模組開放控制卡片 -->
+          <div class="card" style="margin-bottom: 16px; background: rgba(0, 0, 0, 0.15); border: 1px solid var(--border-color); padding: 16px;">
+            <h3 style="margin-top: 0; margin-bottom: 12px; font-size: 16px;">修改功能模組開放控制</h3>
+            <p class="transplant-hint" style="margin-top: 0; margin-bottom: 14px;">
+              可在此獨立開啟或關閉前台修改頁面的「道具修改」與「進階功能」分頁。關閉時該分頁將隱藏/停用，並於 API 層級阻擋修改請求。
+            </p>
+            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 16px;">
+              <div style="border: 1px solid var(--border-color); padding: 12px; border-radius: 8px; background: rgba(255, 255, 255, 0.05);">
+                <label style="display: flex; align-items: center; gap: 8px; cursor: pointer; font-weight: bold; margin-bottom: 8px;">
+                  <input type="checkbox" id="adminEnableItemMod" checked style="width: 18px; height: 18px;">
+                  <span>開放「道具修改」分頁</span>
+                </label>
+                <small style="color: var(--muted); display: block; margin-bottom: 8px;">包含核心物資（貓罐頭、經驗值、NP、首領旗）、扭蛋券、各類戰鬥道具與素材。</small>
+                <input type="text" id="adminItemModDisabledMsg" value="道具修改功能維護中，暫停開放。" placeholder="停用提示訊息" style="width: 100%; box-sizing: border-box; font-size: 12px;">
+              </div>
+
+              <div style="border: 1px solid var(--border-color); padding: 12px; border-radius: 8px; background: rgba(255, 255, 255, 0.05);">
+                <label style="display: flex; align-items: center; gap: 8px; cursor: pointer; font-weight: bold; margin-bottom: 8px;">
+                  <input type="checkbox" id="adminEnableAdvancedMod" checked style="width: 18px; height: 18px;">
+                  <span>開放「進階功能」分頁</span>
+                </label>
+                <small style="color: var(--muted); display: block; margin-bottom: 8px;">包含全貓咪型態解鎖、金會員（黃金會員）會籍續訂、各篇章全關卡解鎖等批次進階功能。</small>
+                <input type="text" id="adminAdvancedModDisabledMsg" value="進階功能維護中，暫停開放。" placeholder="停用提示訊息" style="width: 100%; box-sizing: border-box; font-size: 12px;">
+              </div>
+            </div>
+          </div>
+
+          <!-- 每日修改次數限制卡片 -->
+          <div class="card" style="margin-bottom: 16px; background: rgba(0, 0, 0, 0.15); border: 1px solid var(--border-color); padding: 16px;">
+            <h3 style="margin-top: 0; margin-bottom: 12px; font-size: 16px;">同帳號（詢問碼）每日修改次數限制</h3>
+            <div style="display: flex; flex-direction: column; gap: 14px;">
+              <div style="display: flex; align-items: center; gap: 10px;">
+                <label style="display: flex; align-items: center; gap: 8px; cursor: pointer; font-weight: 500;">
+                  <input type="checkbox" id="adminDailyLimitEnabled" checked style="width: 18px; height: 18px;">
+                  <span>啟用每日修改次數限制</span>
+                </label>
+              </div>
+
+              <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 14px;">
+                <div>
+                  <label for="adminDailyLimitCount" style="font-size: 13px; color: var(--muted); display: block; margin-bottom: 6px;">每日每帳號上限次數（0 代表無限制）：</label>
+                  <input type="number" id="adminDailyLimitCount" min="0" max="999" value="3" style="width: 100%; box-sizing: border-box;">
+                </div>
+                <div>
+                  <label for="adminDailyLimitMsg" style="font-size: 13px; color: var(--muted); display: block; margin-bottom: 6px;">達上限時跳出提示訊息：</label>
+                  <input type="text" id="adminDailyLimitMsg" value="今日此免費修改次數達上限，請明日再試或聯絡管理員。" style="width: 100%; box-sizing: border-box;">
+                </div>
+              </div>
+              <small style="color: var(--muted);">每日午夜 (UTC+8 台灣時間 00:00) 自動切日歸零。計數以存檔詢問碼 (Inquiry Code) 為準。</small>
+            </div>
+          </div>
+
+          <!-- 今日各帳號使用狀況清單卡片 -->
+          <div class="card" style="background: rgba(0, 0, 0, 0.15); border: 1px solid var(--border-color); padding: 16px;">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; flex-wrap: wrap; gap: 8px;">
+              <h3 style="margin: 0; font-size: 16px;">今日各帳號使用紀錄 (UTC+8)</h3>
+              <button type="button" id="btnRefreshDailyUsage" class="btn-secondary" style="margin: 0; padding: 4px 10px; font-size: 12px;">重新整理清單</button>
+            </div>
+            <div style="max-height: 260px; overflow-y: auto;">
+              <table style="width: 100%; border-collapse: collapse; font-size: 13px;">
+                <thead>
+                  <tr style="border-bottom: 1px solid var(--border-color); text-align: left; color: var(--muted);">
+                    <th style="padding: 6px 8px;">詢問碼 (已遮罩)</th>
+                    <th style="padding: 6px 8px;">今日修改次數</th>
+                    <th style="padding: 6px 8px;">最後使用時間 (UTC+8)</th>
+                  </tr>
+                </thead>
+                <tbody id="todayUsageTableBody">
+                  <tr><td colspan="3" style="text-align: center; color: var(--muted); padding: 14px;">載入中...</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
       </section>
     </main>
 
@@ -2098,12 +2255,6 @@ header h1 {
         <a href="javascript:void(0);" id="btnCopyrightModal" class="footer-link" data-i18n="footer_copyright">著作權聲明</a>
         <span class="footer-sep">|</span>
         <a href="javascript:void(0);" id="btnDisclaimerModal" class="footer-link" data-i18n="footer_disclaimer">免責聲明</a>
-        <span class="footer-sep">|</span>
-        <a href="/guide/transfer-code" class="footer-link">引繼碼教學</a>
-        <span class="footer-sep">|</span>
-        <a href="/faq" class="footer-link">常見問題</a>
-        <span class="footer-sep">|</span>
-        <a href="/guide/safety" class="footer-link">安全與上限</a>
         <span id="sepInstallPwa" class="footer-sep hidden">|</span>
         <a href="javascript:void(0);" id="btnInstallPwa" class="footer-link hidden" data-i18n="footer_install_app">
           <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="vertical-align: -1.5px;">
@@ -2116,6 +2267,50 @@ header h1 {
       </div>
 
     </footer>
+
+    <!-- 導覽側邊抽屜 (Nav Drawer) -->
+    <div id="navDrawerOverlay" class="nav-drawer-overlay hidden"></div>
+    <aside id="navDrawerMenu" class="nav-drawer-menu" aria-hidden="true" role="dialog" aria-label="導覽選單">
+      <div class="nav-drawer-header">
+        <div class="nav-drawer-brand">
+          <img src="/static/images/cat.png" alt="" width="28" height="28" style="object-fit: contain;">
+          <span>功能導覽</span>
+        </div>
+        <button type="button" id="navCloseBtn" class="nav-close-btn" aria-label="關閉選單">✕</button>
+      </div>
+      <nav class="nav-drawer-nav">
+        <a href="/guide/transfer-code" class="nav-drawer-link">
+          <span class="nav-drawer-icon">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"></path>
+              <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"></path>
+            </svg>
+          </span>
+          <span class="nav-drawer-text">引繼碼教學</span>
+        </a>
+        <a href="/faq" class="nav-drawer-link">
+          <span class="nav-drawer-icon">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="12" cy="12" r="10"></circle>
+              <path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"></path>
+              <line x1="12" y1="17" x2="12.01" y2="17"></line>
+            </svg>
+          </span>
+          <span class="nav-drawer-text">常見問題</span>
+        </a>
+        <a href="/guide/safety" class="nav-drawer-link">
+          <span class="nav-drawer-icon">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>
+            </svg>
+          </span>
+          <span class="nav-drawer-text">安全與上限</span>
+        </a>
+      </nav>
+      <div class="nav-drawer-footer">
+        <span>BattleCats-Web-Editor</span>
+      </div>
+    </aside>
 
     <!-- 免責聲明彈窗 (Disclaimer Modal) -->
     <div id="disclaimerModal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="disclaimerModalTitle">
@@ -2174,11 +2369,58 @@ header h1 {
         </div>
       </div>
     </div>
+
+    <!-- 系統公告 / 限制提示彈窗 (System Notice Modal) -->
+    <div id="systemAlertModal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="systemAlertTitle">
+      <div class="modal-content legal-modal-content" style="max-width: 440px; text-align: center;">
+        <div class="legal-modal-header" style="justify-content: center; flex-direction: column; align-items: center;">
+          <div id="systemAlertIndicator" class="hero-top-indicator" aria-hidden="true" style="margin-bottom: 8px;"></div>
+          <h2 id="systemAlertTitle" class="legal-modal-title" style="margin: 0;">系統提示</h2>
+        </div>
+        <div class="legal-modal-body" style="padding: 16px 8px;">
+          <p id="systemAlertMessage" style="font-size: 15px; line-height: 1.6; color: var(--text-color); margin: 0; white-space: pre-wrap; word-break: break-word;"></p>
+        </div>
+        <div class="legal-modal-footer" style="justify-content: center;">
+          <button type="button" id="btnCloseSystemAlert" class="btn-primary" style="margin: 0; min-width: 140px;">我知道了</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 返回登入確認彈窗 (Confirm Return Modal) -->
+    <div id="confirmReturnModal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="confirmReturnTitle">
+      <div class="modal-content legal-modal-content" style="max-width: 440px; text-align: center;">
+        <div class="legal-modal-header" style="justify-content: center; flex-direction: column; align-items: center;">
+          <div class="hero-top-indicator" aria-hidden="true" style="margin-bottom: 8px; background-color: #E74C3C;"></div>
+          <h2 id="confirmReturnTitle" class="legal-modal-title" style="margin: 0; color: #E74C3C;">重要提醒</h2>
+        </div>
+        <div class="legal-modal-body" style="padding: 16px 12px;">
+          <div style="background: rgba(231, 76, 60, 0.08); border: 2px dashed #E74C3C; border-radius: 12px; padding: 14px 16px; margin-bottom: 12px;">
+            <p style="font-size: 16px; font-weight: 900; color: #E74C3C; margin: 0 0 8px 0; line-height: 1.5;">
+              您是否已妥善儲存、複製或截圖新的轉移號碼與認證號碼？
+            </p>
+            <p style="font-size: 14px; font-weight: bold; color: #E74C3C; margin: 0; line-height: 1.6;">
+              返回後本頁面資料將立即清除且無法復原！若未記下新號碼將永久遺失存檔！
+            </p>
+          </div>
+          <p style="font-size: 13px; color: var(--ink-sub); margin: 0;">
+            請務必再次核對轉移號碼與認證號碼是否已備份完成。
+          </p>
+        </div>
+        <div class="legal-modal-footer" style="display: flex; gap: 12px; justify-content: center; flex-wrap: wrap;">
+          <button type="button" id="btnCancelReturn" class="btn-secondary" style="margin: 0; min-width: 120px; padding: 9px 18px; font-weight: bold;">
+            返回核對
+          </button>
+          <button type="button" id="btnConfirmReturn" class="btn-danger" style="margin: 0; min-width: 140px; padding: 9px 18px; font-weight: bold; background-color: #E74C3C; color: #FFFFFF; border: 2px solid #222222; box-shadow: 0 3px 0 #222222;">
+            已截圖確認返回
+          </button>
+        </div>
+      </div>
+    </div>
     <div id="notification" class="notification hidden"></div>
   </div>
 
   <script src="/static/i18n.js?v=1.0"></script>
-  <script src="/static/app.js?v=2.2"></script>
+  <script src="/static/app.js?v=2.5"></script>
 </body>
 
 </html>

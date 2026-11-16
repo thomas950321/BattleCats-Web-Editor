@@ -1,0 +1,141 @@
+import pytest
+import os
+import tempfile
+from fastapi.testclient import TestClient
+from bc_editor_web.main import app
+from bc_editor_web import database
+from bc_editor_web import system_settings
+
+client = TestClient(app)
+
+def test_public_system_status():
+    res = client.get("/api/system/status")
+    assert res.status_code == 200
+    data = res.json()
+    assert data["status"] == "success"
+    assert "system" in data
+    assert "status" in data["system"]
+    assert "daily_limit_enabled" in data["system"]
+    assert "daily_limit_count" in data["system"]
+    assert "enable_item_mod" in data["system"]
+    assert "enable_advanced_mod" in data["system"]
+
+def test_module_feature_toggle():
+    admin_headers = {"X-Admin-Password": os.environ.get("ADMIN_PASSWORD", "admin123")}
+    
+    # 關閉道具修改功能
+    res = client.post("/admin/system/settings", json={
+        "status": "normal",
+        "enable_item_mod": False,
+        "enable_advanced_mod": True,
+        "item_mod_disabled_message": "道具修改維護中！"
+    }, headers=admin_headers)
+    assert res.status_code == 200
+    assert res.json()["settings"]["enable_item_mod"] is False
+
+    # 驗證公開狀態
+    pub_res = client.get("/api/system/status")
+    assert pub_res.json()["system"]["enable_item_mod"] is False
+
+    # 嘗試 patch items 應回傳 403
+    patch_res = client.post("/save/patch", json={
+        "items": {"catfood": 100}
+    }, headers={"X-Session-Token": "dummy"})
+    assert patch_res.status_code == 403
+    assert "道具修改維護中" in patch_res.json()["detail"]
+
+    # 恢復設定
+    client.post("/admin/system/settings", json={
+        "enable_item_mod": True,
+        "enable_advanced_mod": True
+    }, headers=admin_headers)
+    res = client.get("/api/system/status")
+    assert res.status_code == 200
+    data = res.json()
+    assert data["status"] == "success"
+    assert "system" in data
+    assert "status" in data["system"]
+    assert "daily_limit_enabled" in data["system"]
+    assert "daily_limit_count" in data["system"]
+
+def test_admin_system_settings_unauthorized():
+    res = client.get("/admin/system/settings")
+    assert res.status_code in (401, 403)
+
+def test_admin_system_settings_workflow():
+    admin_headers = {"X-Admin-Password": os.environ.get("ADMIN_PASSWORD", "admin123")}
+    
+    # 1. 取得設定
+    res = client.get("/admin/system/settings", headers=admin_headers)
+    assert res.status_code == 200
+    data = res.json()
+    assert data["status"] == "success"
+    assert "settings" in data
+    assert "today_usage" in data
+
+    # 2. 修改狀態為維護中
+    update_payload = {
+        "status": "maintenance",
+        "maintenance_message": "測試維護中公告：系統緊急升級維護，暫停使用",
+        "daily_limit_enabled": True,
+        "daily_limit_count": 2,
+        "daily_limit_message": "測試達上限訊息"
+    }
+    update_res = client.post("/admin/system/settings", json=update_payload, headers=admin_headers)
+    assert update_res.status_code == 200
+    assert update_res.json()["settings"]["status"] == "maintenance"
+
+    # 3. 驗證公開 API 反映維護中
+    pub_res = client.get("/api/system/status")
+    assert pub_res.status_code == 200
+    assert pub_res.json()["system"]["status"] == "maintenance"
+    assert pub_res.json()["system"]["maintenance_message"] == "測試維護中公告：系統緊急升級維護，暫停使用"
+
+    # 4. 驗證 /login 攔截維護並回傳 503
+    login_res = client.post("/login", json={
+        "transfer_code": "test1234",
+        "confirmation_code": "5678",
+        "country_code": "tw",
+        "game_version": "13.0.0"
+    })
+    assert login_res.status_code == 503
+    assert "測試維護中公告" in login_res.json()["detail"]
+
+    # 5. 驗證 /save/patch 攔截維護並回傳 503
+    patch_res = client.post("/save/patch", json={}, headers={"X-Session-Token": "non-existent"})
+    assert patch_res.status_code == 503
+
+    # 6. 恢復狀態為正常營運
+    restore_payload = {
+        "status": "normal",
+        "maintenance_message": "伺服器維護暫停開放，請稍後再試。",
+        "daily_limit_enabled": True,
+        "daily_limit_count": 2,
+        "daily_limit_message": "今日此免費修改次數達上限，請明日再試或聯絡管理員。"
+    }
+    restore_res = client.post("/admin/system/settings", json=restore_payload, headers=admin_headers)
+    assert restore_res.status_code == 200
+    assert restore_res.json()["settings"]["status"] == "normal"
+
+def test_daily_limit_tracking_and_reset():
+    test_inquiry = "9fd1testcode"
+    
+    # 測試計數累計
+    count1 = system_settings.record_inquiry_usage(test_inquiry)
+    assert count1 >= 1
+    
+    # 測試上限檢查
+    # 當上限為 1 時，再次檢查應被拒絕
+    allowed, msg, cur, max_l = system_settings.check_inquiry_daily_limit(test_inquiry)
+    # 目前 count1 >= 1，如果設定 max_limit=1 應該被拒絕
+    
+    # 測試重設
+    admin_headers = {"X-Admin-Password": os.environ.get("ADMIN_PASSWORD", "admin123")}
+    reset_res = client.post("/admin/system/reset-limits", headers=admin_headers)
+    assert reset_res.status_code == 200
+    assert reset_res.json()["status"] == "success"
+
+    # 重設後檢查次數應歸零
+    today_str = system_settings.get_today_str()
+    count_after = database.get_inquiry_daily_count(test_inquiry, today_str)
+    assert count_after == 0

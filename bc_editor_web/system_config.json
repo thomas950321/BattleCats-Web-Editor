@@ -1,0 +1,11 @@
+{
+  "status": "normal",
+  "maintenance_message": "伺服器維護暫停開放，請稍後再試。",
+  "daily_limit_enabled": true,
+  "daily_limit_count": 2,
+  "daily_limit_message": "今日此免費修改次數達上限，請明日再試或聯絡管理員。",
+  "enable_item_mod": true,
+  "enable_advanced_mod": true,
+  "item_mod_disabled_message": "道具修改功能維護中，暫停開放。",
+  "advanced_mod_disabled_message": "進階功能維護中，暫停開放。"
+}

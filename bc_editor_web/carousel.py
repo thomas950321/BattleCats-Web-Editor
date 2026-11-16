@@ -57,6 +57,11 @@ def get_carousel_slides(active_only: bool = False) -> List[Dict[str, Any]]:
     except Exception:
         slides = DEFAULT_SLIDES
 
+    # 確保每個 slide 具備預設 image_position
+    for s in slides:
+        if isinstance(s, dict) and "image_position" not in s:
+            s["image_position"] = "center"
+
     # 排序
     slides.sort(key=lambda x: x.get("order", 0))
 
@@ -70,6 +75,7 @@ def save_carousel_slides(slides: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
         slide_id = str(s.get("id") or f"slide-{uuid.uuid4().hex[:8]}")
         title = str(s.get("title") or "未命名活動").strip()
         img_url = str(s.get("image_url") or "").strip()
+        img_pos = str(s.get("image_position") or "center").strip()
         link_url = str(s.get("link_url") or "").strip()
         enabled = bool(s.get("enabled", True))
         order = int(s.get("order") if s.get("order") is not None else (idx + 1))
@@ -77,6 +83,7 @@ def save_carousel_slides(slides: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
             "id": slide_id,
             "title": title,
             "image_url": img_url,
+            "image_position": img_pos,
             "link_url": link_url,
             "enabled": enabled,
             "order": order,

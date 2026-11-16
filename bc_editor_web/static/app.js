@@ -1,7 +1,11 @@
 document.addEventListener('DOMContentLoaded', () => {
     let sessionToken = null;
     let editorPassword = null;
-    let adminPassword = null;
+    let adminPassword = window.adminPassword || null;
+
+    function getAdminPassword() {
+        return adminPassword || window.adminPassword || '';
+    }
 
     function escapeHtml(value) {
         return String(value ?? '')
@@ -61,6 +65,58 @@ document.addEventListener('DOMContentLoaded', () => {
         notification._t = setTimeout(() => notification.classList.add('hidden'), 3000);
     }
 
+    // --- 系統公告與提示彈窗 (System Notice / Alert Modal) ---
+    const systemAlertModal = document.getElementById('systemAlertModal');
+    const systemAlertTitle = document.getElementById('systemAlertTitle');
+    const systemAlertMessage = document.getElementById('systemAlertMessage');
+    const systemAlertIndicator = document.getElementById('systemAlertIndicator');
+    const btnCloseSystemAlert = document.getElementById('btnCloseSystemAlert');
+
+    function showSystemAlert(title, message, isWarning = false) {
+        if (!systemAlertModal) {
+            alert((title ? title + '\n\n' : '') + message);
+            return;
+        }
+        if (systemAlertTitle) systemAlertTitle.textContent = title || '系統提示';
+        if (systemAlertMessage) systemAlertMessage.textContent = message || '';
+        if (systemAlertIndicator) {
+            systemAlertIndicator.style.backgroundColor = isWarning ? '#E74C3C' : '#E67E22';
+        }
+        systemAlertModal.classList.remove('hidden');
+    }
+
+    function closeSystemAlert() {
+        if (systemAlertModal) systemAlertModal.classList.add('hidden');
+    }
+
+    if (btnCloseSystemAlert) {
+        btnCloseSystemAlert.addEventListener('click', closeSystemAlert);
+    }
+    if (systemAlertModal) {
+        systemAlertModal.addEventListener('click', (e) => {
+            if (e.target === systemAlertModal) closeSystemAlert();
+        });
+    }
+
+    let cachedSystemStatus = null;
+    async function fetchSystemStatus() {
+        try {
+            const res = await fetch('/api/system/status');
+            if (res.ok) {
+                const data = await res.json();
+                cachedSystemStatus = data.system;
+                if (typeof applyFeatureModuleStatus === 'function') {
+                    applyFeatureModuleStatus(cachedSystemStatus);
+                }
+                return cachedSystemStatus;
+            }
+        } catch (e) {
+            console.warn('無法獲取系統狀態:', e);
+        }
+        return cachedSystemStatus;
+    }
+    fetchSystemStatus();
+
     // 自動 Clamp (防止過大數值)
     document.addEventListener('change', e => {
         const el = e.target;
@@ -87,16 +143,61 @@ document.addEventListener('DOMContentLoaded', () => {
         });
     });
 
-    // 返回登入時，重置結果面板到一般模式
-    btnRestart.addEventListener('click', () => {
-        setResultMode(false);
-        location.reload();
-    });
+    // 返回登入時，跳出二次確認彈窗提醒使用者備份
+    const confirmReturnModal = document.getElementById('confirmReturnModal');
+    const btnCancelReturn = document.getElementById('btnCancelReturn');
+    const btnConfirmReturn = document.getElementById('btnConfirmReturn');
+
+    if (btnRestart) {
+        btnRestart.addEventListener('click', () => {
+            if (confirmReturnModal) {
+                confirmReturnModal.classList.remove('hidden');
+            } else {
+                if (confirm('重要提醒：\n您是否已妥善儲存、複製或截圖新的轉移號碼與認證號碼？\n返回後本頁面資料將立即清除且無法復原！若未記下新號碼將永久遺失存檔！\n\n確定要返回登入頁面嗎？')) {
+                    setResultMode(false);
+                    location.reload();
+                }
+            }
+        });
+    }
+
+    if (btnCancelReturn && confirmReturnModal) {
+        btnCancelReturn.addEventListener('click', () => {
+            confirmReturnModal.classList.add('hidden');
+        });
+    }
+
+    if (btnConfirmReturn) {
+        btnConfirmReturn.addEventListener('click', () => {
+            setResultMode(false);
+            location.reload();
+        });
+    }
+
+    if (confirmReturnModal) {
+        confirmReturnModal.addEventListener('click', (e) => {
+            if (e.target === confirmReturnModal) {
+                confirmReturnModal.classList.add('hidden');
+            }
+        });
+    }
 
     // 分頁切換
     document.querySelectorAll('.tab-btn').forEach(btn => {
         btn.addEventListener('click', () => {
             const target = btn.dataset.tab;
+
+            // 檢查模組是否遭後台關閉
+            if (target === 'items' && cachedSystemStatus && cachedSystemStatus.enable_item_mod === false) {
+                const msg = cachedSystemStatus.item_mod_disabled_message || '道具修改功能維護中，暫停開放。';
+                showSystemAlert('功能暫停開放', msg, true);
+                return;
+            }
+            if (target === 'advanced' && cachedSystemStatus && cachedSystemStatus.enable_advanced_mod === false) {
+                const msg = cachedSystemStatus.advanced_mod_disabled_message || '進階功能維護中，暫停開放。';
+                showSystemAlert('功能暫停開放', msg, true);
+                return;
+            }
 
             // 按鈕狀態
             document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
@@ -115,12 +216,36 @@ document.addEventListener('DOMContentLoaded', () => {
         });
     });
 
+    function applyFeatureModuleStatus(sys) {
+        if (!sys) return;
+        const btnItems = document.querySelector('.dashboard-tabs .tab-btn[data-tab="items"]');
+        const btnAdv = document.querySelector('.dashboard-tabs .tab-btn[data-tab="advanced"]');
+        const secItems = document.getElementById('items');
+        const secAdv = document.getElementById('advanced');
+
+        const canItems = sys.enable_item_mod !== false;
+        const canAdv = sys.enable_advanced_mod !== false;
+
+        if (btnItems) btnItems.classList.toggle('hidden', !canItems);
+        if (btnAdv) btnAdv.classList.toggle('hidden', !canAdv);
+
+        if (!canItems && canAdv) {
+            if (btnAdv && !btnAdv.classList.contains('active')) btnAdv.click();
+        } else if (!canAdv && canItems) {
+            if (btnItems && !btnItems.classList.contains('active')) btnItems.click();
+        } else if (!canItems && !canAdv) {
+            if (secItems) secItems.classList.add('hidden');
+            if (secAdv) secAdv.classList.add('hidden');
+        }
+    }
+
     // 項目名稱映射
     const itemNames = {
         '戰鬥道具': ['加速', '寶物雷達', '土豪貓', '貓咪電腦', '洞悉先機', '狙擊手'],
         '喵力達': ['喵力達【A】', '喵力達【B】', '喵力達【C】'],
         '貓眼石': ['EX', '稀有', '激稀有', '超激稀有', '傳說', '闇'],
         '基地素材': ['紅磚', '羽毛', '備長炭', '鋼製齒輪', '黃金', '宇宙石', '神祕骨頭', '菊石'],
+        '迷宮獎牌': ['青銅勳章', '白銀勳章', '黃金勳章', '白金勳章'],
         '貓薄荷': [
             '紫色薄荷種子', '紅色薄荷種子', '藍色薄荷種子', '綠色薄荷種子', '黃色薄荷種子',
             '紫色貓薄荷', '紅色貓薄荷', '藍色貓薄荷', '綠色貓薄荷', '黃色貓薄荷',
@@ -169,23 +294,8 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     function ensureGoldPassRenewalField() {
-        if (document.getElementById('goldPassRenewalTimes')) return;
-
-        const playTimeInput = document.getElementById('playTime');
-        if (!playTimeInput) return;
-
-        const playTimeItem = playTimeInput.closest('.input-item');
-        const parentGrid = playTimeItem?.parentElement;
-        if (!parentGrid) return;
-
-        const field = document.createElement('div');
-        field.className = 'input-item';
-        field.innerHTML = `
-            <label>Gold Pass Renewal Times</label>
-            <input type="number" id="goldPassRenewalTimes" min="0" max="99999" placeholder="0">
-            <small class="tip">Maps to officer_pass.gold_pass.total_renewal_times</small>
-        `;
-        parentGrid.appendChild(field);
+        // 欄位已直接整合於 index.html
+        return;
     }
 
     const btnAddCatInput = document.getElementById('btnAddCatInput');
@@ -193,7 +303,7 @@ document.addEventListener('DOMContentLoaded', () => {
         btnAddCatInput.addEventListener('click', addCatInput);
     }
 
-    // 輔助函式：生成動態網格 (使用新版 .flex-item 結構)
+    // 輔助函式：生成動態網格 (使用新版 .flex-item .input-item 結構)
     function generateGrid(containerId, data, prefix) {
         const container = document.getElementById(containerId);
         if (!container) return;
@@ -208,7 +318,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
         data.forEach((val, i) => {
             const item = document.createElement('div');
-            item.className = 'flex-item';
+            item.className = 'flex-item input-item';
 
             let name = '';
             let amount = val;
@@ -274,13 +384,19 @@ document.addEventListener('DOMContentLoaded', () => {
                 body: JSON.stringify(payload)
             });
 
-            /*
-            if (response.status === 401) {
-                editorPassword = null;
-                showNotification('密碼錯誤，請重新確認', 'error');
+            if (response.status === 503) {
+                const errData = await response.json().catch(() => ({}));
+                const msg = errData.detail || '伺服器維護中，修改器暫停開放，請稍後再試。';
+                showSystemAlert('伺服器維護暫停開放', msg, true);
                 return;
             }
-            */
+
+            if (response.status === 429) {
+                const errData = await response.json().catch(() => ({}));
+                const msg = errData.detail || '今日此免費修改次數達上限，請明日再試或聯絡管理員。';
+                showSystemAlert('今日修改次數已達上限', msg, true);
+                return;
+            }
 
             const result = await response.json();
 
@@ -316,7 +432,10 @@ document.addEventListener('DOMContentLoaded', () => {
 
                 // 其他
                 generateGrid('talent-orbs-grid', saveData.talent_orbs || [], '本能玉');
-                generateGrid('labyrinthMedalsGrid', saveData.labyrinth_medals || [], '迷宮獎牌');
+                const labMedals = (saveData.labyrinth_medals && saveData.labyrinth_medals.length >= 4)
+                    ? saveData.labyrinth_medals
+                    : [0, 0, 0, 0];
+                generateGrid('labyrinthMedalsGrid', labMedals, '迷宮獎牌');
                 document.getElementById('playTime').value = saveData.play_time || 0;
                 const goldPassRenewalInput = document.getElementById('goldPassRenewalTimes');
                 if (goldPassRenewalInput) {
@@ -648,15 +767,22 @@ document.addEventListener('DOMContentLoaded', () => {
         });
     }
 
-    async function fetchHistory() {
+    async function fetchHistory(preserveScroll = false) {
         const historyList = document.getElementById('history-list');
         if (!historyList) return 'error';
-        historyList.innerHTML = '<div style="text-align: center; color: var(--muted); padding: 20px;">載入中...</div>';
+
+        // 記住當前滾動位置（包含列表內部滾動與外層視窗滾動）
+        const savedListScroll = historyList.scrollTop;
+        const savedWindowScroll = window.scrollY;
+
+        if (!preserveScroll) {
+            historyList.innerHTML = '<div style="text-align: center; color: var(--muted); padding: 20px;">載入中...</div>';
+        }
 
         try {
             const res = await fetch('/admin/history', {
                 headers: {
-                    'X-Admin-Password': adminPassword || ''
+                    'X-Admin-Password': getAdminPassword()
                 }
             });
             if (res.status === 401 || res.status === 403) {
@@ -689,9 +815,12 @@ document.addEventListener('DOMContentLoaded', () => {
 
             historyList.innerHTML = '';
             history.forEach(record => {
+                const sum = record.summary || {};
                 const card = document.createElement('div');
                 card.className = 'sub-section';
                 card.dataset.inquiryCode = record.inquiry_code || '';
+                card.dataset.userRank = (sum.user_rank !== undefined && sum.user_rank !== null) ? String(sum.user_rank) : '';
+                card.dataset.transferCode = record.transfer_code || '';
                 card.style.marginBottom = '16px';
                 card.style.border = '1px solid var(--border)';
                 card.style.boxShadow = 'var(--shadow)';
@@ -700,7 +829,6 @@ document.addEventListener('DOMContentLoaded', () => {
                 card.style.borderRadius = '8px';
                 card.style.display = 'block';
 
-                const sum = record.summary || {};
                 const localTime = new Date(record.created_at + 'Z').toLocaleString('zh-TW', { hour12: false });
 
                 card.innerHTML = `
@@ -741,40 +869,55 @@ document.addEventListener('DOMContentLoaded', () => {
             });
 
             document.querySelectorAll('.btn-pin-record').forEach(btn => {
-                btn.addEventListener('click', async () => {
+                btn.addEventListener('click', async (e) => {
+                    e.preventDefault();
                     const recordId = btn.dataset.id;
+                    btn.disabled = true;
                     try {
                         const res = await fetch(`/admin/history/${recordId}/pin`, { 
                             method: 'POST',
                             headers: {
-                                'X-Admin-Password': adminPassword || ''
+                                'X-Admin-Password': getAdminPassword()
                             }
                         });
                         const resData = await res.json();
                         if (!res.ok) throw new Error(resData.detail || '切換釘選狀態失敗');
-                        fetchHistory();
+                        await fetchHistory(true);
                     } catch (err) {
+                        btn.disabled = false;
                         showNotification(err.message, 'error');
                     }
                 });
             });
 
             document.querySelectorAll('.btn-delete-record').forEach(btn => {
-                btn.addEventListener('click', async () => {
+                btn.addEventListener('click', async (e) => {
+                    e.preventDefault();
                     const recordId = btn.dataset.id;
                     if (!confirm('確定要刪除這筆存檔備份紀錄嗎？此動作無法復原。')) return;
+                    btn.disabled = true;
+                    const card = btn.closest('.sub-section');
+                    if (card) {
+                        card.style.opacity = '0.4';
+                        card.style.pointerEvents = 'none';
+                    }
                     try {
                         const delRes = await fetch(`/admin/history/${recordId}`, { 
                             method: 'DELETE',
                             headers: {
-                                'X-Admin-Password': adminPassword || ''
+                                'X-Admin-Password': getAdminPassword()
                             }
                         });
                         const delData = await delRes.json();
                         if (!delRes.ok) throw new Error(delData.detail || '刪除失敗');
                         showNotification('備份紀錄已成功刪除');
-                        fetchHistory();
+                        await fetchHistory(true);
                     } catch (err) {
+                        if (card) {
+                            card.style.opacity = '1';
+                            card.style.pointerEvents = '';
+                        }
+                        btn.disabled = false;
                         showNotification(err.message, 'error');
                     }
                 });
@@ -804,10 +947,19 @@ document.addEventListener('DOMContentLoaded', () => {
                 });
             });
 
-            // 如果已有輸入搜尋關鍵字，套用過濾
-            const searchInput = document.getElementById('historySearch');
-            if (searchInput && searchInput.value.trim()) {
-                searchInput.dispatchEvent(new Event('input'));
+            // 如果已有輸入搜尋關鍵字或區間，套用過濾
+            if (typeof filterHistoryCards === 'function') {
+                filterHistoryCards();
+            }
+
+            // 若為保持滾動位置更新，在 DOM 回流完成後立即還原滾動條位置，避免跳回頂端
+            if (preserveScroll) {
+                historyList.scrollTop = savedListScroll;
+                window.scrollTo({ top: savedWindowScroll, behavior: 'instant' });
+                requestAnimationFrame(() => {
+                    historyList.scrollTop = savedListScroll;
+                    window.scrollTo({ top: savedWindowScroll, behavior: 'instant' });
+                });
             }
 
             return 'success';
@@ -865,7 +1017,7 @@ document.addEventListener('DOMContentLoaded', () => {
                     method: 'POST',
                     headers: { 
                         'Content-Type': 'application/json',
-                        'X-Admin-Password': adminPassword || ''
+                        'X-Admin-Password': getAdminPassword()
                     },
                     body: JSON.stringify({
                         record_id: parseInt(recordId),
@@ -909,29 +1061,141 @@ document.addEventListener('DOMContentLoaded', () => {
         });
     }
 
-    const historySearch = document.getElementById('historySearch');
-    if (historySearch) {
-        historySearch.addEventListener('input', (e) => {
-            const keyword = e.target.value.trim().toLowerCase();
-            const cards = document.querySelectorAll('#history-list .sub-section');
-            cards.forEach(card => {
-                const inquiryCode = (card.dataset.inquiryCode || '').toLowerCase();
-                if (inquiryCode.includes(keyword)) {
-                    card.style.display = 'block';
-                } else {
-                    card.style.display = 'none';
+    // --- 歷史存檔紀錄智慧搜尋與等級篩選 (Smart Filter) ---
+    function filterHistoryCards() {
+        const historySearch = document.getElementById('historySearch');
+        const historyRankMin = document.getElementById('historyRankMin');
+        const historyRankMax = document.getElementById('historyRankMax');
+        const countEl = document.getElementById('historyFilterCount');
+
+        const searchVal = (historySearch ? historySearch.value : '').trim();
+        const rankMinVal = historyRankMin ? historyRankMin.value.trim() : '';
+        const rankMaxVal = historyRankMax ? historyRankMax.value.trim() : '';
+
+        let minRank = rankMinVal ? parseInt(rankMinVal, 10) : null;
+        let maxRank = rankMaxVal ? parseInt(rankMaxVal, 10) : null;
+        if (minRank !== null && isNaN(minRank)) minRank = null;
+        if (maxRank !== null && isNaN(maxRank)) maxRank = null;
+
+        let textKeyword = '';
+
+        // 若搜尋框有輸入，優先檢查是否為區間語法
+        if (searchVal) {
+            // 1. 區間格式：15000-18000, 15000~18000, 15000..18000, 15000 到 18000, 15,000 - 18,000
+            const rangeMatch = searchVal.match(/^([0-9,]+)\s*(?:-|~|\.\.|至|到)\s*([0-9,]+)$/);
+            // 2. 大於/高於格式：>=15000, >15000, 高於 15000
+            const gteMatch = searchVal.match(/^(?:>=|>|高於|大於)\s*([0-9,]+)$/);
+            // 3. 小於/低於格式：<=18000, <18000, 低於 18000
+            const lteMatch = searchVal.match(/^(?:<=|<|低於|小於)\s*([0-9,]+)$/);
+
+            if (rangeMatch) {
+                const r1 = parseInt(rangeMatch[1].replace(/,/g, ''), 10);
+                const r2 = parseInt(rangeMatch[2].replace(/,/g, ''), 10);
+                minRank = Math.min(r1, r2);
+                maxRank = Math.max(r1, r2);
+            } else if (gteMatch) {
+                minRank = parseInt(gteMatch[1].replace(/,/g, ''), 10);
+            } else if (lteMatch) {
+                maxRank = parseInt(lteMatch[1].replace(/,/g, ''), 10);
+            } else {
+                textKeyword = searchVal.toLowerCase();
+            }
+        }
+
+        const cards = document.querySelectorAll('#history-list .sub-section');
+        let visibleCount = 0;
+
+        cards.forEach(card => {
+            const inquiryCode = (card.dataset.inquiryCode || '').toLowerCase();
+            const transferCode = (card.dataset.transferCode || '').toLowerCase();
+            const userRankStr = card.dataset.userRank || '';
+            const userRank = userRankStr !== '' ? parseInt(userRankStr, 10) : null;
+
+            let matchText = true;
+            let matchRank = true;
+
+            if (textKeyword) {
+                const matchInquiry = inquiryCode.includes(textKeyword);
+                const matchTransfer = transferCode.includes(textKeyword);
+
+                // 檢查是否包含純數字匹配等級（精確匹配或包含）
+                const cleanNum = textKeyword.replace(/,/g, '');
+                const isNumeric = /^[0-9]+$/.test(cleanNum);
+                const matchRankNum = isNumeric && userRankStr && (userRankStr === cleanNum || userRankStr.includes(cleanNum));
+
+                matchText = matchInquiry || matchTransfer || matchRankNum;
+            }
+
+            // 檢查等級區間
+            if (minRank !== null) {
+                if (userRank === null || userRank < minRank) {
+                    matchRank = false;
                 }
-            });
+            }
+            if (maxRank !== null) {
+                if (userRank === null || userRank > maxRank) {
+                    matchRank = false;
+                }
+            }
+
+            if (matchText && matchRank) {
+                card.style.display = 'block';
+                visibleCount++;
+            } else {
+                card.style.display = 'none';
+            }
+        });
+
+        if (countEl) {
+            if (cards.length > 0) {
+                countEl.textContent = `顯示 ${visibleCount} / ${cards.length} 筆帳號`;
+            } else {
+                countEl.textContent = '';
+            }
+        }
+    }
+
+    const historySearch = document.getElementById('historySearch');
+    const historyRankMin = document.getElementById('historyRankMin');
+    const historyRankMax = document.getElementById('historyRankMax');
+    const btnClearRankFilter = document.getElementById('btnClearRankFilter');
+
+    if (historySearch) {
+        historySearch.addEventListener('input', filterHistoryCards);
+    }
+    if (historyRankMin) {
+        historyRankMin.addEventListener('input', filterHistoryCards);
+    }
+    if (historyRankMax) {
+        historyRankMax.addEventListener('input', filterHistoryCards);
+    }
+
+    document.querySelectorAll('.btn-rank-quick').forEach(btn => {
+        btn.addEventListener('click', () => {
+            if (historyRankMin) historyRankMin.value = btn.dataset.min || '';
+            if (historyRankMax) historyRankMax.value = btn.dataset.max || '';
+            filterHistoryCards();
+        });
+    });
+
+    if (btnClearRankFilter) {
+        btnClearRankFilter.addEventListener('click', () => {
+            if (historySearch) historySearch.value = '';
+            if (historyRankMin) historyRankMin.value = '';
+            if (historyRankMax) historyRankMax.value = '';
+            filterHistoryCards();
         });
     }
 
-    // --- 後台輪播圖與即時消息管理 (Admin Carousel & News Manager) ---
+    // --- 後台輪播圖、即時消息與系統設定管理 ---
     const tabBtnHistory = document.getElementById('tabBtnHistory');
     const tabBtnCarousel = document.getElementById('tabBtnCarousel');
     const tabBtnNews = document.getElementById('tabBtnNews');
+    const tabBtnSystemSettings = document.getElementById('tabBtnSystemSettings');
     const adminHistoryView = document.getElementById('admin-history-view');
     const adminCarouselView = document.getElementById('admin-carousel-view');
     const adminNewsView = document.getElementById('admin-news-view');
+    const adminSettingsView = document.getElementById('admin-settings-view');
     const carouselSlidesEditor = document.getElementById('carousel-slides-editor');
     const btnAddCarouselSlide = document.getElementById('btnAddCarouselSlide');
     const btnResetCarousel = document.getElementById('btnResetCarousel');
@@ -945,14 +1209,19 @@ document.addEventListener('DOMContentLoaded', () => {
         if (tabBtnHistory) tabBtnHistory.classList.toggle('active', activeTab === 'history');
         if (tabBtnCarousel) tabBtnCarousel.classList.toggle('active', activeTab === 'carousel');
         if (tabBtnNews) tabBtnNews.classList.toggle('active', activeTab === 'news');
+        if (tabBtnSystemSettings) tabBtnSystemSettings.classList.toggle('active', activeTab === 'settings');
 
         if (adminHistoryView) adminHistoryView.classList.toggle('hidden', activeTab !== 'history');
         if (adminCarouselView) adminCarouselView.classList.toggle('hidden', activeTab !== 'carousel');
         if (adminNewsView) adminNewsView.classList.toggle('hidden', activeTab !== 'news');
+        if (adminSettingsView) adminSettingsView.classList.toggle('hidden', activeTab !== 'settings');
     }
 
     if (tabBtnHistory) {
-        tabBtnHistory.addEventListener('click', () => switchAdminTab('history'));
+        tabBtnHistory.addEventListener('click', () => {
+            switchAdminTab('history');
+            fetchHistory();
+        });
     }
     if (tabBtnCarousel) {
         tabBtnCarousel.addEventListener('click', () => {
@@ -966,6 +1235,12 @@ document.addEventListener('DOMContentLoaded', () => {
             loadAdminNews();
         });
     }
+    if (tabBtnSystemSettings) {
+        tabBtnSystemSettings.addEventListener('click', () => {
+            switchAdminTab('settings');
+            loadAdminSystemSettings();
+        });
+    }
 
     async function loadAdminCarousel() {
         if (!carouselSlidesEditor) return;
@@ -973,7 +1248,7 @@ document.addEventListener('DOMContentLoaded', () => {
         try {
             const res = await fetch('/admin/carousel', {
                 headers: {
-                    'X-Admin-Password': adminPassword || ''
+                    'X-Admin-Password': getAdminPassword()
                 }
             });
             if (res.status === 401 || res.status === 403) {
@@ -1004,6 +1279,10 @@ document.addEventListener('DOMContentLoaded', () => {
             item.className = 'carousel-slide-item';
             item.dataset.index = idx;
 
+            const pos = (slide.image_position || 'center').trim();
+            const presets = ['center', 'top', 'center 20%', 'bottom', 'center 80%', 'left', 'right'];
+            const isCustom = !presets.includes(pos);
+
             item.innerHTML = `
                 <div class="carousel-slide-header">
                     <div class="carousel-slide-title-tag">
@@ -1020,7 +1299,7 @@ document.addEventListener('DOMContentLoaded', () => {
                     </div>
                 </div>
                 <div class="carousel-slide-body">
-                    <div class="carousel-slide-preview" style="background-image: url('${escapeHtml(slide.image_url)}');"></div>
+                    <div class="carousel-slide-preview" style="background-image: url('${escapeHtml(slide.image_url)}'); background-position: ${escapeHtml(pos)};"></div>
                     <div class="carousel-slide-fields">
                         <div class="carousel-slide-field-group">
                             <label>活動 / 遊戲標題 (Alt 說明)</label>
@@ -1031,6 +1310,22 @@ document.addEventListener('DOMContentLoaded', () => {
                             <div class="carousel-slide-img-row">
                                 <input type="text" class="slide-img-input" value="${escapeHtml(slide.image_url)}" placeholder="例如：/static/images/img_game05_tw.webp">
                                 <button type="button" class="btn-secondary btn-upload-img">上傳圖片</button>
+                            </div>
+                        </div>
+                        <div class="carousel-slide-field-group">
+                            <label>圖片對齊位置 (防止上方/下方文字被裁切)</label>
+                            <div style="display: flex; gap: 8px; align-items: center; flex-wrap: wrap;">
+                                <select class="slide-position-select" style="flex: 1; min-width: 180px; padding: 7px 10px; border: 1px solid var(--border); border-radius: 6px; background: white; font-weight: 500;">
+                                    <option value="center" ${pos === 'center' ? 'selected' : ''}>垂直水平置中 (center)</option>
+                                    <option value="top" ${pos === 'top' ? 'selected' : ''}>頂部對齊 (top - 避免裁切上方文字)</option>
+                                    <option value="center 20%" ${pos === 'center 20%' ? 'selected' : ''}>偏上方 (center 20%)</option>
+                                    <option value="bottom" ${pos === 'bottom' ? 'selected' : ''}>底部對齊 (bottom - 避免裁切下方內容)</option>
+                                    <option value="center 80%" ${pos === 'center 80%' ? 'selected' : ''}>偏下方 (center 80%)</option>
+                                    <option value="left" ${pos === 'left' ? 'selected' : ''}>靠左對齊 (left)</option>
+                                    <option value="right" ${pos === 'right' ? 'selected' : ''}>靠右對齊 (right)</option>
+                                    <option value="custom" ${isCustom ? 'selected' : ''}>自訂位置...</option>
+                                </select>
+                                <input type="text" class="slide-position-custom" value="${escapeHtml(pos)}" placeholder="例如：top 或 50% 20%" style="flex: 1; min-width: 140px; padding: 7px 10px; border: 1px solid var(--border); border-radius: 6px; display: ${isCustom ? 'block' : 'none'};">
                             </div>
                         </div>
                         <div class="carousel-slide-field-group">
@@ -1048,6 +1343,8 @@ document.addEventListener('DOMContentLoaded', () => {
             const linkInput = item.querySelector('.slide-link-input');
             const enabledCb = item.querySelector('.slide-enabled-cb');
             const btnUpload = item.querySelector('.btn-upload-img');
+            const posSelect = item.querySelector('.slide-position-select');
+            const posCustom = item.querySelector('.slide-position-custom');
             const btnUp = item.querySelector('.btn-slide-up');
             const btnDown = item.querySelector('.btn-slide-down');
             const btnDel = item.querySelector('.btn-slide-del');
@@ -1059,6 +1356,25 @@ document.addEventListener('DOMContentLoaded', () => {
             });
             linkInput.addEventListener('input', (e) => { slide.link_url = e.target.value.trim(); });
             enabledCb.addEventListener('change', (e) => { slide.enabled = e.target.checked; });
+
+            posSelect.addEventListener('change', (e) => {
+                const val = e.target.value;
+                if (val === 'custom') {
+                    posCustom.style.display = 'block';
+                    posCustom.focus();
+                    slide.image_position = posCustom.value.trim() || 'center';
+                } else {
+                    posCustom.style.display = 'none';
+                    posCustom.value = val;
+                    slide.image_position = val;
+                }
+                previewEl.style.backgroundPosition = slide.image_position;
+            });
+
+            posCustom.addEventListener('input', (e) => {
+                slide.image_position = e.target.value.trim() || 'center';
+                previewEl.style.backgroundPosition = slide.image_position;
+            });
 
             btnUpload.addEventListener('click', () => {
                 currentUploadSlideIndex = idx;
@@ -1114,7 +1430,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 const res = await fetch('/admin/carousel/upload', {
                     method: 'POST',
                     headers: {
-                        'X-Admin-Password': adminPassword || ''
+                        'X-Admin-Password': getAdminPassword()
                     },
                     body: formData
                 });
@@ -1161,7 +1477,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 const res = await fetch('/admin/carousel/reset', {
                     method: 'POST',
                     headers: {
-                        'X-Admin-Password': adminPassword || ''
+                        'X-Admin-Password': getAdminPassword()
                     }
                 });
                 const data = await res.json();
@@ -1192,7 +1508,7 @@ document.addEventListener('DOMContentLoaded', () => {
                     method: 'POST',
                     headers: {
                         'Content-Type': 'application/json',
-                        'X-Admin-Password': adminPassword || ''
+                        'X-Admin-Password': getAdminPassword()
                     },
                     body: JSON.stringify({ slides: adminCarouselSlides })
                 });
@@ -1227,7 +1543,7 @@ document.addEventListener('DOMContentLoaded', () => {
         try {
             const res = await fetch('/admin/news', {
                 headers: {
-                    'X-Admin-Password': adminPassword || ''
+                    'X-Admin-Password': getAdminPassword()
                 }
             });
             if (res.status === 401 || res.status === 403) {
@@ -1258,6 +1574,10 @@ document.addEventListener('DOMContentLoaded', () => {
             card.className = 'carousel-slide-item';
             card.dataset.index = idx;
 
+            const pos = (item.image_position || 'center').trim();
+            const presets = ['center', 'top', 'center 20%', 'bottom', 'center 80%', 'left', 'right'];
+            const isCustom = !presets.includes(pos);
+
             card.innerHTML = `
                 <div class="carousel-slide-header">
                     <div class="carousel-slide-title-tag">
@@ -1274,7 +1594,7 @@ document.addEventListener('DOMContentLoaded', () => {
                     </div>
                 </div>
                 <div class="carousel-slide-body">
-                    <div class="carousel-slide-preview" style="background-image: url('${escapeHtml(item.image_url)}'); aspect-ratio: 374 / 195;"></div>
+                    <div class="carousel-slide-preview" style="background-image: url('${escapeHtml(item.image_url)}'); background-position: ${escapeHtml(pos)}; aspect-ratio: 374 / 195;"></div>
                     <div class="carousel-slide-fields">
                         <div style="display: flex; gap: 10px; flex-wrap: wrap;">
                             <div class="carousel-slide-field-group" style="flex: 1; min-width: 120px;">
@@ -1298,6 +1618,22 @@ document.addEventListener('DOMContentLoaded', () => {
                             </div>
                         </div>
                         <div class="carousel-slide-field-group">
+                            <label>圖片對齊位置 (防止上方/下方文字被裁切)</label>
+                            <div style="display: flex; gap: 8px; align-items: center; flex-wrap: wrap;">
+                                <select class="news-position-select" style="flex: 1; min-width: 180px; padding: 7px 10px; border: 1px solid var(--border); border-radius: 6px; background: white; font-weight: 500;">
+                                    <option value="center" ${pos === 'center' ? 'selected' : ''}>垂直水平置中 (center)</option>
+                                    <option value="top" ${pos === 'top' ? 'selected' : ''}>頂部對齊 (top - 避免裁切上方文字)</option>
+                                    <option value="center 20%" ${pos === 'center 20%' ? 'selected' : ''}>偏上方 (center 20%)</option>
+                                    <option value="bottom" ${pos === 'bottom' ? 'selected' : ''}>底部對齊 (bottom - 避免裁切下方內容)</option>
+                                    <option value="center 80%" ${pos === 'center 80%' ? 'selected' : ''}>偏下方 (center 80%)</option>
+                                    <option value="left" ${pos === 'left' ? 'selected' : ''}>靠左對齊 (left)</option>
+                                    <option value="right" ${pos === 'right' ? 'selected' : ''}>靠右對齊 (right)</option>
+                                    <option value="custom" ${isCustom ? 'selected' : ''}>自訂位置...</option>
+                                </select>
+                                <input type="text" class="news-position-custom" value="${escapeHtml(pos)}" placeholder="例如：top 或 50% 20%" style="flex: 1; min-width: 140px; padding: 7px 10px; border: 1px solid var(--border); border-radius: 6px; display: ${isCustom ? 'block' : 'none'};">
+                            </div>
+                        </div>
+                        <div class="carousel-slide-field-group">
                             <label>點擊跳轉網址 (點擊消息卡片時導向的目標頁面，可為空)</label>
                             <input type="text" class="news-link-input" value="${escapeHtml(item.link_url || '')}" placeholder="例如：https://battlecats.club/tw/news/">
                         </div>
@@ -1313,6 +1649,8 @@ document.addEventListener('DOMContentLoaded', () => {
             const linkInput = card.querySelector('.news-link-input');
             const enabledCb = card.querySelector('.news-enabled-cb');
             const btnUpload = card.querySelector('.btn-upload-news-img');
+            const posSelect = card.querySelector('.news-position-select');
+            const posCustom = card.querySelector('.news-position-custom');
             const btnUp = card.querySelector('.btn-news-up');
             const btnDown = card.querySelector('.btn-news-down');
             const btnDel = card.querySelector('.btn-news-del');
@@ -1326,6 +1664,25 @@ document.addEventListener('DOMContentLoaded', () => {
             });
             linkInput.addEventListener('input', (e) => { item.link_url = e.target.value.trim(); });
             enabledCb.addEventListener('change', (e) => { item.enabled = e.target.checked; });
+
+            posSelect.addEventListener('change', (e) => {
+                const val = e.target.value;
+                if (val === 'custom') {
+                    posCustom.style.display = 'block';
+                    posCustom.focus();
+                    item.image_position = posCustom.value.trim() || 'center';
+                } else {
+                    posCustom.style.display = 'none';
+                    posCustom.value = val;
+                    item.image_position = val;
+                }
+                previewEl.style.backgroundPosition = item.image_position;
+            });
+
+            posCustom.addEventListener('input', (e) => {
+                item.image_position = e.target.value.trim() || 'center';
+                previewEl.style.backgroundPosition = item.image_position;
+            });
 
             btnUpload.addEventListener('click', () => {
                 currentUploadNewsIndex = idx;
@@ -1381,7 +1738,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 const res = await fetch('/admin/carousel/upload', {
                     method: 'POST',
                     headers: {
-                        'X-Admin-Password': adminPassword || ''
+                        'X-Admin-Password': getAdminPassword()
                     },
                     body: formData
                 });
@@ -1432,7 +1789,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 const res = await fetch('/admin/news/reset', {
                     method: 'POST',
                     headers: {
-                        'X-Admin-Password': adminPassword || ''
+                        'X-Admin-Password': getAdminPassword()
                     }
                 });
                 const data = await res.json();
@@ -1462,7 +1819,7 @@ document.addEventListener('DOMContentLoaded', () => {
                     method: 'POST',
                     headers: {
                         'Content-Type': 'application/json',
-                        'X-Admin-Password': adminPassword || ''
+                        'X-Admin-Password': getAdminPassword()
                     },
                     body: JSON.stringify({ items: adminNewsItems })
                 });
@@ -1481,8 +1838,226 @@ document.addEventListener('DOMContentLoaded', () => {
         });
     }
 
+    // --- 系統狀態與次數限制管理 (Admin System Settings Manager) ---
+    const adminMaintenanceMsg = document.getElementById('adminMaintenanceMsg');
+    const adminDailyLimitEnabled = document.getElementById('adminDailyLimitEnabled');
+    const adminDailyLimitCount = document.getElementById('adminDailyLimitCount');
+    const adminDailyLimitMsg = document.getElementById('adminDailyLimitMsg');
+    const adminEnableItemMod = document.getElementById('adminEnableItemMod');
+    const adminEnableAdvancedMod = document.getElementById('adminEnableAdvancedMod');
+    const adminItemModDisabledMsg = document.getElementById('adminItemModDisabledMsg');
+    const adminAdvancedModDisabledMsg = document.getElementById('adminAdvancedModDisabledMsg');
+    const btnSaveSystemSettings = document.getElementById('btnSaveSystemSettings');
+    const btnResetDailyLimits = document.getElementById('btnResetDailyLimits');
+    const btnRefreshDailyUsage = document.getElementById('btnRefreshDailyUsage');
+    const todayUsageTableBody = document.getElementById('todayUsageTableBody');
+    const btnPresetMaint = document.getElementById('btnPresetMaint');
+    const btnPresetClosed = document.getElementById('btnPresetClosed');
+
+    if (btnPresetMaint && adminMaintenanceMsg) {
+        btnPresetMaint.addEventListener('click', () => {
+            adminMaintenanceMsg.value = '伺服器維護暫停開放，請稍後再試。';
+        });
+    }
+    if (btnPresetClosed && adminMaintenanceMsg) {
+        btnPresetClosed.addEventListener('click', () => {
+            adminMaintenanceMsg.value = '修改器目前暫停開放，敬請見諒。';
+        });
+    }
+
+    async function loadAdminSystemSettings() {
+        if (!adminSettingsView) return;
+        if (todayUsageTableBody) {
+            todayUsageTableBody.innerHTML = '<tr><td colspan="3" style="text-align: center; color: var(--muted); padding: 14px;">載入設定與使用紀錄中...</td></tr>';
+        }
+        try {
+            const res = await fetch('/admin/system/settings', {
+                headers: { 'X-Admin-Password': getAdminPassword() }
+            });
+            if (res.status === 401 || res.status === 403) {
+                adminPassword = null;
+                window.adminPassword = null;
+                showNotification('管理員密碼錯誤，請重新確認', 'error');
+                closeAdminPanel();
+                return;
+            }
+            const data = await res.json();
+            if (!res.ok) throw new Error(data.detail || '載入系統設定失敗');
+            
+            const s = data.settings || {};
+            // 設定 Radio
+            const statusRadios = document.querySelectorAll('input[name="adminSystemStatus"]');
+            statusRadios.forEach(r => {
+                r.checked = (r.value === (s.status || 'normal'));
+            });
+
+            if (adminMaintenanceMsg) {
+                adminMaintenanceMsg.value = s.maintenance_message || '伺服器維護暫停開放，請稍後再試。';
+            }
+            if (adminDailyLimitEnabled) {
+                adminDailyLimitEnabled.checked = (s.daily_limit_enabled !== false);
+            }
+            if (adminDailyLimitCount) {
+                adminDailyLimitCount.value = (s.daily_limit_count !== undefined) ? s.daily_limit_count : 3;
+            }
+            if (adminDailyLimitMsg) {
+                adminDailyLimitMsg.value = s.daily_limit_message || '今日此免費修改次數達上限，請明日再試或聯絡管理員。';
+            }
+            if (adminEnableItemMod) {
+                adminEnableItemMod.checked = (s.enable_item_mod !== false);
+            }
+            if (adminEnableAdvancedMod) {
+                adminEnableAdvancedMod.checked = (s.enable_advanced_mod !== false);
+            }
+            if (adminItemModDisabledMsg) {
+                adminItemModDisabledMsg.value = s.item_mod_disabled_message || '道具修改功能維護中，暫停開放。';
+            }
+            if (adminAdvancedModDisabledMsg) {
+                adminAdvancedModDisabledMsg.value = s.advanced_mod_disabled_message || '進階功能維護中，暫停開放。';
+            }
+
+            renderTodayUsageTable(data.today_usage || []);
+        } catch (err) {
+            console.error(err);
+            showNotification('載入系統設定失敗: ' + err.message, 'error');
+            if (todayUsageTableBody) {
+                todayUsageTableBody.innerHTML = `<tr><td colspan="3" style="text-align: center; color: #b91c1c; padding: 14px;">載入失敗: ${escapeHtml(err.message)}</td></tr>`;
+            }
+        }
+    }
+
+    function renderTodayUsageTable(list) {
+        if (!todayUsageTableBody) return;
+        if (!list || list.length === 0) {
+            todayUsageTableBody.innerHTML = '<tr><td colspan="3" style="text-align: center; color: var(--muted); padding: 14px;">今日尚無任何帳號修改紀錄</td></tr>';
+            return;
+        }
+        let html = '';
+        list.forEach(item => {
+            html += `
+                <tr style="border-bottom: 1px solid var(--border-color);">
+                    <td style="padding: 6px 8px; font-family: monospace; font-weight: bold; color: var(--text-color);">${escapeHtml(item.inquiry_code_masked || '****')}</td>
+                    <td style="padding: 6px 8px;"><span class="badge" style="background: rgba(230, 126, 34, 0.15); color: #E67E22; font-weight: bold;">${item.count || 0} 次</span></td>
+                    <td style="padding: 6px 8px; color: var(--muted); font-size: 12px;">${escapeHtml(item.last_used_at || '-')}</td>
+                </tr>
+            `;
+        });
+        todayUsageTableBody.innerHTML = html;
+    }
+
+    if (btnSaveSystemSettings) {
+        btnSaveSystemSettings.addEventListener('click', async () => {
+            btnSaveSystemSettings.disabled = true;
+            btnSaveSystemSettings.textContent = '儲存中...';
+            try {
+                const selectedRadio = document.querySelector('input[name="adminSystemStatus"]:checked');
+                const statusVal = selectedRadio ? selectedRadio.value : 'normal';
+                const payload = {
+                    status: statusVal,
+                    maintenance_message: adminMaintenanceMsg ? adminMaintenanceMsg.value.trim() : '',
+                    daily_limit_enabled: adminDailyLimitEnabled ? adminDailyLimitEnabled.checked : true,
+                    daily_limit_count: adminDailyLimitCount ? parseInt(adminDailyLimitCount.value, 10) : 3,
+                    daily_limit_message: adminDailyLimitMsg ? adminDailyLimitMsg.value.trim() : '',
+                    enable_item_mod: adminEnableItemMod ? adminEnableItemMod.checked : true,
+                    enable_advanced_mod: adminEnableAdvancedMod ? adminEnableAdvancedMod.checked : true,
+                    item_mod_disabled_message: adminItemModDisabledMsg ? adminItemModDisabledMsg.value.trim() : '',
+                    advanced_mod_disabled_message: adminAdvancedModDisabledMsg ? adminAdvancedModDisabledMsg.value.trim() : ''
+                };
+                const res = await fetch('/admin/system/settings', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'X-Admin-Password': getAdminPassword()
+                    },
+                    body: JSON.stringify(payload)
+                });
+                const data = await res.json();
+                if (!res.ok) throw new Error(data.detail || '儲存失敗');
+                showNotification('系統設定已成功儲存！', 'success');
+                if (typeof fetchSystemStatus === 'function') fetchSystemStatus();
+            } catch (err) {
+                console.error(err);
+                showNotification('儲存失敗: ' + err.message, 'error');
+            } finally {
+                btnSaveSystemSettings.disabled = false;
+                btnSaveSystemSettings.textContent = '儲存系統設定';
+            }
+        });
+    }
+
+    if (btnResetDailyLimits) {
+        btnResetDailyLimits.addEventListener('click', async () => {
+            if (!confirm('確定要重設今日所有帳號的修改次數嗎？\n這將歸零今日所有紀錄，允許已達上限的帳號重新修改。')) {
+                return;
+            }
+            btnResetDailyLimits.disabled = true;
+            try {
+                const res = await fetch('/admin/system/reset-limits', {
+                    method: 'POST',
+                    headers: {
+                        'X-Admin-Password': getAdminPassword()
+                    }
+                });
+                const data = await res.json();
+                if (!res.ok) throw new Error(data.detail || '重設失敗');
+                showNotification(data.message || '今日修改次數限制已重設！', 'success');
+                loadAdminSystemSettings();
+            } catch (err) {
+                showNotification('重設失敗: ' + err.message, 'error');
+            } finally {
+                btnResetDailyLimits.disabled = false;
+            }
+        });
+    }
+
+    if (btnRefreshDailyUsage) {
+        btnRefreshDailyUsage.addEventListener('click', loadAdminSystemSettings);
+    }
+
 
     
+    // --- 左上角漢堡導覽選單 (Nav Drawer) 控制 ---
+    const navToggleBtn = document.getElementById('navToggleBtn');
+    const navCloseBtn = document.getElementById('navCloseBtn');
+    const navDrawerOverlay = document.getElementById('navDrawerOverlay');
+    const navDrawerMenu = document.getElementById('navDrawerMenu');
+
+    function openNavDrawer() {
+        if (!navDrawerMenu) return;
+        navDrawerMenu.classList.add('open');
+        navDrawerMenu.setAttribute('aria-hidden', 'false');
+        if (navDrawerOverlay) navDrawerOverlay.classList.remove('hidden');
+        if (navToggleBtn) navToggleBtn.setAttribute('aria-expanded', 'true');
+        document.body.style.overflow = 'hidden';
+    }
+
+    function closeNavDrawer() {
+        if (!navDrawerMenu) return;
+        navDrawerMenu.classList.remove('open');
+        navDrawerMenu.setAttribute('aria-hidden', 'true');
+        if (navDrawerOverlay) navDrawerOverlay.classList.add('hidden');
+        if (navToggleBtn) navToggleBtn.setAttribute('aria-expanded', 'false');
+        document.body.style.overflow = '';
+    }
+
+    if (navToggleBtn) {
+        navToggleBtn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            openNavDrawer();
+        });
+    }
+    if (navCloseBtn) {
+        navCloseBtn.addEventListener('click', closeNavDrawer);
+    }
+    if (navDrawerOverlay) {
+        navDrawerOverlay.addEventListener('click', closeNavDrawer);
+    }
+    document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape' && navDrawerMenu && navDrawerMenu.classList.contains('open')) {
+            closeNavDrawer();
+        }
+    });
+
     // 頂部 Languages 網頁語言切換 (切換整個網頁翻譯，不影響帳號地區)
     const langWrap = document.getElementById('langDropdownWrap');
     const langBtn = document.getElementById('langToggleBtn');
@@ -1598,15 +2173,16 @@ document.addEventListener('DOMContentLoaded', () => {
             const slideEl = document.createElement('div');
             slideEl.className = 'hero-game-slide';
             const hasLink = slide.link_url && slide.link_url.trim();
+            const pos = slide.image_position || 'center';
             if (hasLink) {
                 slideEl.innerHTML = `
                     <a href="${escapeHtml(slide.link_url)}" target="_blank" rel="noopener noreferrer" translate="no">
-                        <div class="hero-game-img" style="background-image: url('${escapeHtml(slide.image_url)}');" role="img" aria-label="${escapeHtml(slide.title)}"></div>
+                        <div class="hero-game-img" style="background-image: url('${escapeHtml(slide.image_url)}'); background-position: ${escapeHtml(pos)};" role="img" aria-label="${escapeHtml(slide.title)}"></div>
                     </a>
                 `;
             } else {
                 slideEl.innerHTML = `
-                    <div class="hero-game-img" style="background-image: url('${escapeHtml(slide.image_url)}');" role="img" aria-label="${escapeHtml(slide.title)}"></div>
+                    <div class="hero-game-img" style="background-image: url('${escapeHtml(slide.image_url)}'); background-position: ${escapeHtml(pos)};" role="img" aria-label="${escapeHtml(slide.title)}"></div>
                 `;
             }
             heroTrack.appendChild(slideEl);
@@ -1747,8 +2323,10 @@ document.addEventListener('DOMContentLoaded', () => {
                 else if (item.category === '更新') tagClass = 'tag-update';
                 else if (item.category === '轉蛋') tagClass = 'tag-gacha';
 
+                const pos = item.image_position || 'center';
+
                 card.innerHTML = `
-                    <div class="hero-news-card-banner" style="background-image: url('${escapeHtml(item.image_url)}');" role="img" aria-label="${escapeHtml(item.title)}"></div>
+                    <div class="hero-news-card-banner" style="background-image: url('${escapeHtml(item.image_url)}'); background-position: ${escapeHtml(pos)};" role="img" aria-label="${escapeHtml(item.title)}"></div>
                     <div class="hero-news-card-meta">
                         <span class="hero-news-tag ${tagClass}">${escapeHtml(item.category || '活動')}</span>
                         <span class="hero-news-date">${escapeHtml(item.date || '')}</span>
@@ -1767,7 +2345,15 @@ document.addEventListener('DOMContentLoaded', () => {
 
     // 「開始修改」按鈕：進入帳號輸入頁面（首頁輪播看板淡出/隱藏）
     if (btnStartMod) {
-        btnStartMod.addEventListener('click', () => {
+        btnStartMod.addEventListener('click', async () => {
+            // 先檢核最新系統營運狀態
+            const sys = await fetchSystemStatus();
+            if (sys && sys.status && sys.status !== 'normal') {
+                const msg = sys.maintenance_message || '伺服器維護暫停開放，請稍後再試。';
+                showSystemAlert('伺服器維護暫停開放', msg, true);
+                return;
+            }
+
             if (heroSection) {
                 heroSection.classList.add('hidden');
             }
@@ -1855,6 +2441,8 @@ document.addEventListener('DOMContentLoaded', () => {
         if (e.key === 'Escape') {
             closeLegalModal(disclaimerModal);
             closeLegalModal(copyrightModal);
+            closeSystemAlert();
+            if (confirmReturnModal) confirmReturnModal.classList.add('hidden');
         }
     });
 

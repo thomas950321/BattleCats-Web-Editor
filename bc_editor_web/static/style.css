@@ -347,54 +347,59 @@ button:active {
 }
 
 /* 分頁選單 */
-.tabs {
-    display: flex;
-    gap: 8px;
-    margin-bottom: -3px;
+/* 分頁選單 (儀表板分頁切換器) */
+.tabs.dashboard-tabs {
+    display: inline-flex;
+    background: #EDEAE1;
+    border: 3px solid #222222;
+    border-radius: 9999px;
+    padding: 4px;
+    gap: 6px;
+    margin-bottom: 16px;
+    box-shadow: 0 4px 0 #222222;
     position: relative;
     z-index: 2;
-    border-bottom: none;
-    padding-bottom: 0;
+}
+
+.dashboard-tabs .tab-btn {
+    border: 2px solid transparent;
+    background: transparent;
+    border-radius: 9999px;
+    padding: 9px 28px;
+    font-size: 0.95rem;
+    font-weight: 800;
+    color: #555555;
+    cursor: pointer;
+    top: 0;
+    transition: all 0.15s ease;
+    box-shadow: none;
+    user-select: none;
+}
+
+.dashboard-tabs .tab-btn:hover {
+    color: #222222;
+    background: rgba(255, 255, 255, 0.7);
+}
+
+.dashboard-tabs .tab-btn.active {
+    background: #F6C825;
+    color: #222222;
+    border: 2px solid #222222;
+    box-shadow: 0 2px 0 #222222;
+}
+
+.dashboard-tabs .tab-btn[data-tab="advanced"].active {
+    background: #FF9700;
+    color: #FFFFFF;
+    border: 2px solid #222222;
+    box-shadow: 0 2px 0 #222222;
 }
 
 .tab-content.card {
-    border-top-left-radius: 0 !important;
+    border-radius: var(--radius-lg) !important;
+    margin-top: 0 !important;
     position: relative;
     z-index: 1;
-}
-
-.tab-btn {
-    background: #EDEAE1;
-    color: #555555;
-    padding: 10px 24px;
-    font-size: 0.95rem;
-    font-weight: 800;
-    border: var(--border-thick);
-    border-bottom: none;
-    border-radius: 16px 16px 0 0;
-    box-shadow: none;
-    position: relative;
-    top: 3px;
-    cursor: pointer;
-    transition: all 0.15s;
-}
-
-.tab-btn:hover {
-    background: #F8F6F0;
-    color: var(--ink-black);
-}
-
-.tab-btn.active {
-    background: #FFFFFF;
-    color: var(--ink-black);
-    border-bottom: 3px solid #FFFFFF;
-    box-shadow: 0 -4px 0 var(--cat-gold);
-}
-
-.tab-btn[data-tab="advanced"].active {
-    background: #FFFFFF !important;
-    color: var(--ink-black) !important;
-    box-shadow: 0 -4px 0 var(--cat-red) !important;
 }
 
 /* 格線配置 */
@@ -947,17 +952,19 @@ header h1 {
         font-size: 0.95rem;
     }
 
-    .tabs {
+    .tabs.dashboard-tabs {
+        display: flex;
         width: 100%;
-        margin-bottom: -3px;
-        gap: 6px;
+        box-sizing: border-box;
+        gap: 4px;
+        margin-bottom: 14px;
     }
 
-    .tab-btn {
+    .dashboard-tabs .tab-btn {
         flex: 1;
+        padding: 9px 8px;
+        font-size: 13.5px;
         text-align: center;
-        padding: 9px 6px;
-        font-size: 14px;
     }
 
     .grid {
@@ -1554,6 +1561,7 @@ header h1 {
    ========================================================================== */
 .admin-tab-bar {
     display: flex;
+    flex-wrap: wrap;
     gap: 10px;
     margin-bottom: 18px;
     border-bottom: 2px solid var(--border);
@@ -1839,4 +1847,167 @@ div.hero-news-card {
     margin: 0;
     line-height: 1.5;
     word-break: break-word;
+}
+
+/* --- 左上角漢堡導覽選單與側邊抽屜 (Nav Drawer) --- */
+.nav-toggle-btn {
+    display: inline-flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    gap: 4px;
+    width: 38px;
+    height: 36px;
+    padding: 6px;
+    background: #ffffff;
+    border: 2px solid #f05a22;
+    border-radius: 9999px;
+    cursor: pointer;
+    box-shadow: 0 2px 6px rgba(240, 90, 34, 0.15);
+    transition: transform 0.15s ease, background 0.15s ease, box-shadow 0.15s ease;
+    box-sizing: border-box;
+    flex-shrink: 0;
+}
+
+.nav-toggle-btn:hover {
+    background: #fff8f5;
+    transform: translateY(-1px);
+    box-shadow: 0 4px 10px rgba(240, 90, 34, 0.22);
+}
+
+.nav-toggle-btn:active {
+    transform: translateY(0);
+}
+
+.hamburger-line {
+    display: block;
+    width: 17px;
+    height: 2.2px;
+    background-color: #f05a22;
+    border-radius: 2px;
+    transition: transform 0.2s ease, opacity 0.2s ease;
+}
+
+/* 導覽側邊抽屜遮罩 (Overlay) */
+.nav-drawer-overlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(0, 0, 0, 0.45);
+    backdrop-filter: blur(2px);
+    -webkit-backdrop-filter: blur(2px);
+    z-index: 9998;
+    opacity: 1;
+    transition: opacity 0.25s ease;
+}
+
+.nav-drawer-overlay.hidden {
+    display: none !important;
+    opacity: 0;
+}
+
+/* 導覽側邊抽屜本體 (Drawer Menu) */
+.nav-drawer-menu {
+    position: fixed;
+    top: 0;
+    left: 0;
+    bottom: 0;
+    width: 280px;
+    max-width: 82vw;
+    background: #ffffff;
+    z-index: 9999;
+    box-shadow: 6px 0 28px rgba(0, 0, 0, 0.2);
+    transform: translateX(-100%);
+    transition: transform 0.28s cubic-bezier(0.16, 1, 0.3, 1);
+    display: flex;
+    flex-direction: column;
+    box-sizing: border-box;
+}
+
+.nav-drawer-menu.open {
+    transform: translateX(0);
+}
+
+.nav-drawer-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 16px 20px;
+    border-bottom: 1.5px solid #f1f3f5;
+    background: #fafbfc;
+}
+
+.nav-drawer-brand {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-size: 16px;
+    font-weight: 800;
+    color: #222222;
+}
+
+.nav-close-btn {
+    width: 32px;
+    height: 32px;
+    border: none;
+    background: #f1f3f5;
+    color: #4b5563;
+    border-radius: 50%;
+    font-size: 14px;
+    font-weight: 700;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    transition: background 0.15s ease, color 0.15s ease;
+}
+
+.nav-close-btn:hover {
+    background: #fee2e2;
+    color: #b91c1c;
+}
+
+.nav-drawer-nav {
+    display: flex;
+    flex-direction: column;
+    padding: 14px 12px;
+    gap: 6px;
+    flex: 1;
+    overflow-y: auto;
+}
+
+.nav-drawer-link {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    padding: 12px 16px;
+    border-radius: 10px;
+    color: #1f2937;
+    text-decoration: none;
+    font-size: 15px;
+    font-weight: 600;
+    transition: background 0.15s ease, color 0.15s ease, transform 0.12s ease;
+    border: 1px solid transparent;
+}
+
+.nav-drawer-link:hover {
+    background: #fff7ed;
+    color: #f05a22;
+    border-color: #fed7aa;
+    transform: translateX(3px);
+}
+
+.nav-drawer-icon {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: #f05a22;
+}
+
+.nav-drawer-footer {
+    padding: 14px 20px;
+    border-top: 1px solid #f1f3f5;
+    font-size: 11px;
+    color: #9ca3af;
+    text-align: center;
+    font-weight: 500;
 }

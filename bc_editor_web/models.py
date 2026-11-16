@@ -98,6 +98,7 @@ class CarouselSlide(BaseModel):
     id: Optional[str] = None
     title: str = "未命名活動"
     image_url: str
+    image_position: Optional[str] = "center"
     link_url: Optional[str] = ""
     enabled: bool = True
     order: Optional[int] = 0
@@ -111,9 +112,21 @@ class NewsItem(BaseModel):
     date: str = ""
     title: str = "未命名消息"
     image_url: str
+    image_position: Optional[str] = "center"
     link_url: Optional[str] = ""
     enabled: bool = True
     order: Optional[int] = 0
 
 class NewsUpdateRequest(BaseModel):
     items: List[NewsItem]
+
+class SystemSettingsUpdateRequest(BaseModel):
+    status: Optional[str] = "normal"
+    maintenance_message: Optional[str] = None
+    daily_limit_enabled: Optional[bool] = True
+    daily_limit_count: Optional[int] = 3
+    daily_limit_message: Optional[str] = None
+    enable_item_mod: Optional[bool] = True
+    enable_advanced_mod: Optional[bool] = True
+    item_mod_disabled_message: Optional[str] = None
+    advanced_mod_disabled_message: Optional[str] = None

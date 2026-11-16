@@ -8,7 +8,7 @@ from fastapi.responses import JSONResponse, FileResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.middleware.cors import CORSMiddleware
 # pyrefly: ignore [missing-import]
-from bc_editor_web.models import SaveLogin, SavePatchRequest, TransplantRequest, RestoreRequest, CarouselUpdateRequest, NewsUpdateRequest
+from bc_editor_web.models import SaveLogin, SavePatchRequest, TransplantRequest, RestoreRequest, CarouselUpdateRequest, NewsUpdateRequest, SystemSettingsUpdateRequest
 # pyrefly: ignore [missing-import]
 from bc_editor_web.service import session_manager, BCSFE_Service
 from bc_editor_web import scanner
@@ -152,9 +152,12 @@ async def manifest_json():
 
 @app.post("/login")
 async def login(credentials: SaveLogin, x_editor_password: Optional[str] = Header(None)):
-    # 修改頁密碼機制暫時註解
-    # if not x_editor_password or x_editor_password != EDITOR_PASSWORD:
-    #     raise HTTPException(status_code=401, detail="密碼錯誤，拒絕存取")
+    from bc_editor_web.system_settings import get_system_settings, check_inquiry_daily_limit, record_inquiry_usage
+    sys_settings = get_system_settings()
+    if sys_settings.get("status") != "normal":
+        msg = sys_settings.get("maintenance_message") or "伺服器維護中，修改器暫停開放，請稍後再試。"
+        raise HTTPException(status_code=503, detail=msg)
+
     session_id = session_manager.create()
     svc = session_manager.get(session_id)
     success, message = await svc.login_and_fetch(
@@ -166,7 +169,26 @@ async def login(credentials: SaveLogin, x_editor_password: Optional[str] = Heade
     if not success:
         session_manager.delete(session_id)
         raise HTTPException(status_code=400, detail=message)
-    return {"status": "success", "message": message, "session_token": session_id}
+
+    # 檢查同詢問碼（同隻帳號）每日修改次數限制
+    inquiry_code = getattr(svc.current_save, "inquiry_code", "") or ""
+    allowed, limit_msg, current_count, max_limit = check_inquiry_daily_limit(inquiry_code)
+    if not allowed:
+        session_manager.delete(session_id)
+        raise HTTPException(status_code=429, detail=limit_msg)
+
+    # 累計使用次數
+    new_count = record_inquiry_usage(inquiry_code)
+
+    return {
+        "status": "success",
+        "message": message,
+        "session_token": session_id,
+        "daily_usage": {
+            "current_count": new_count,
+            "max_limit": max_limit
+        }
+    }
 
 @app.get("/save/get")
 async def get_save(x_session_token: str = Header(...)):
@@ -176,8 +198,25 @@ async def get_save(x_session_token: str = Header(...)):
         raise HTTPException(status_code=404, detail="存檔未載入")
     return data
 
+def check_maintenance_or_raise():
+    from bc_editor_web.system_settings import get_system_settings
+    sys_settings = get_system_settings()
+    if sys_settings.get("status") != "normal":
+        msg = sys_settings.get("maintenance_message") or "伺服器維護中，修改器暫停開放，請稍後再試。"
+        raise HTTPException(status_code=503, detail=msg)
+
 @app.post("/save/patch")
 async def patch_save(updates: SavePatchRequest, x_session_token: str = Header(...)):
+    check_maintenance_or_raise()
+    from bc_editor_web.system_settings import get_system_settings
+    sys_settings = get_system_settings()
+    if (updates.items or updates.stages) and not sys_settings.get("enable_item_mod", True):
+        msg = sys_settings.get("item_mod_disabled_message") or "道具修改功能維護中，暫停開放。"
+        raise HTTPException(status_code=403, detail=msg)
+    if updates.advanced and not sys_settings.get("enable_advanced_mod", True):
+        msg = sys_settings.get("advanced_mod_disabled_message") or "進階功能維護中，暫停開放。"
+        raise HTTPException(status_code=403, detail=msg)
+
     svc = get_service_or_404(x_session_token)
     if updates.items:
         svc.patch_items(updates.items.model_dump(exclude_unset=True))
@@ -215,6 +254,7 @@ async def diagnose_save(x_session_token: str = Header(...)):
 
 @app.post("/save/upload")
 async def upload_save(x_session_token: str = Header(...)):
+    check_maintenance_or_raise()
     svc = get_service_or_404(x_session_token)
     result, message = await svc.upload()
     if not result:
@@ -234,6 +274,7 @@ async def transplant_save(req: TransplantRequest):
     移植帳號：把來源帳的進度移植到目標帳（空殼），保留目標帳的 Inquiry Code。
     使用獨立 session 避免干擾已登入的使用者。回傳目標帳上傳後的新引繼碼。
     """
+    check_maintenance_or_raise()
     # 建立臨時 session 執行移植，不影響使用者當前 session
     session_id = session_manager.create()
     svc = session_manager.get(session_id)
@@ -372,6 +413,60 @@ async def reset_admin_news():
     from bc_editor_web.news import reset_news_list
     items = reset_news_list()
     return {"status": "success", "news": items}
+
+
+# --- 系統營運狀態與每日修改次數限制 API ---
+
+@app.get("/api/system/status")
+async def get_public_system_status():
+    from bc_editor_web.system_settings import get_system_settings
+    settings = get_system_settings()
+    return {
+        "status": "success",
+        "system": {
+            "status": settings.get("status", "normal"),
+            "maintenance_message": settings.get("maintenance_message", "伺服器維護中，修改器暫停開放，請稍後再試。"),
+            "daily_limit_enabled": settings.get("daily_limit_enabled", True),
+            "daily_limit_count": settings.get("daily_limit_count", 3),
+            "enable_item_mod": settings.get("enable_item_mod", True),
+            "enable_advanced_mod": settings.get("enable_advanced_mod", True),
+            "item_mod_disabled_message": settings.get("item_mod_disabled_message", "道具修改功能維護中，暫停開放。"),
+            "advanced_mod_disabled_message": settings.get("advanced_mod_disabled_message", "進階功能維護中，暫停開放。")
+        }
+    }
+
+@app.get("/admin/system/settings", dependencies=[Depends(verify_admin_password)])
+async def get_admin_system_settings():
+    from bc_editor_web.system_settings import get_system_settings, get_today_usage_list
+    settings = get_system_settings()
+    raw_usage = get_today_usage_list()
+    usage = []
+    for item in raw_usage:
+        code = str(item.get("inquiry_code") or "")
+        masked_code = (code[:4] + "****") if len(code) >= 4 else "****"
+        usage.append({
+            "inquiry_code_masked": masked_code,
+            "count": item.get("count", 0),
+            "last_used_at": item.get("last_used_at", "")
+        })
+    return {
+        "status": "success",
+        "settings": settings,
+        "today_usage": usage
+    }
+
+@app.post("/admin/system/settings", dependencies=[Depends(verify_admin_password)])
+async def update_admin_system_settings(req: SystemSettingsUpdateRequest):
+    from bc_editor_web.system_settings import save_system_settings
+    update_data = {k: v for k, v in req.model_dump().items() if v is not None}
+    saved = save_system_settings(update_data)
+    return {"status": "success", "settings": saved}
+
+@app.post("/admin/system/reset-limits", dependencies=[Depends(verify_admin_password)])
+async def reset_admin_system_limits():
+    from bc_editor_web.system_settings import reset_limits
+    reset_limits()
+    return {"status": "success", "message": "已成功重設今日所有帳號之修改次數限制"}
 
 
 if __name__ == "__main__":

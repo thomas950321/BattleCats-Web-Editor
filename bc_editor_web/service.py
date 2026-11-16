@@ -188,7 +188,9 @@ class BCSFE_Service:
             "catfruit": list(getattr(self.current_save, "catfruit", []) or []),
             "base_materials": [item.amount for item in self.current_save.ototo.base_materials.materials] if hasattr(self.current_save, "ototo") and self.current_save.ototo and hasattr(self.current_save.ototo, "base_materials") and self.current_save.ototo.base_materials else [],
             "talent_orbs": self.get_talent_orbs_list(),
-            "labyrinth_medals": list(getattr(self.current_save, "labyrinth_medals", []) or []),
+            "labyrinth_medals": (
+                list(getattr(self.current_save, "labyrinth_medals", []) or []) + [0, 0, 0, 0]
+            )[:4] if len(getattr(self.current_save, "labyrinth_medals", []) or []) < 4 else list(self.current_save.labyrinth_medals),
             "event_lucky_tickets": getattr(self.current_save, "lucky_tickets", [0])[0] if getattr(self.current_save, "lucky_tickets", None) else 0,
             "play_time": getattr(self.current_save.officer_pass, "play_time", 0) // 30 // 3600 if hasattr(self.current_save, "officer_pass") else 0,
             "gold_pass_renewal_times": getattr(
@@ -296,7 +298,7 @@ class BCSFE_Service:
                         except (ValueError, TypeError):
                             continue
                         
-        if "labyrinth_medals" in updates and updates["labyrinth_medals"]:
+        if "labyrinth_medals" in updates and updates["labyrinth_medals"] is not None:
             limit = max_vals.labyrinth_medals
             self.current_save.labyrinth_medals = [self._clamp(val, limit) for val in updates["labyrinth_medals"]]
             

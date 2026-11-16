@@ -123,6 +123,18 @@ async def robots_txt():
 async def sitemap_xml():
     return FileResponse(os.path.join(static_path, "sitemap.xml"), media_type="application/xml")
 
+@app.get("/guide/transfer-code", include_in_schema=False)
+async def guide_transfer_code():
+        return FileResponse(os.path.join(static_path, "guides", "transfer-code.html"))
+
+@app.get("/guide/safety", include_in_schema=False)
+async def guide_safety():
+        return FileResponse(os.path.join(static_path, "guides", "safety.html"))
+
+@app.get("/faq", include_in_schema=False)
+async def faq():
+        return FileResponse(os.path.join(static_path, "guides", "faq.html"))
+    
 @app.get("/sw.js", include_in_schema=False)
 async def service_worker():
     return FileResponse(

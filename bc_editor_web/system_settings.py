@@ -28,7 +28,7 @@ def get_system_settings() -> Dict[str, Any]:
     data = None
     if database.use_supabase:
         remote = database.get_site_config("system_settings")
-        if isinstance(remote, dict) and len(remote) > 0:
+        if isinstance(remote, dict):
             data = remote
         elif remote is None:
             database.set_site_config("system_settings", DEFAULT_SYSTEM_SETTINGS)

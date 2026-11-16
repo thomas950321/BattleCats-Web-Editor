@@ -43,7 +43,7 @@ def get_news_list(active_only: bool = False) -> List[Dict[str, Any]]:
     news = None
     if database.use_supabase:
         remote_news = database.get_site_config("news_config")
-        if isinstance(remote_news, list) and len(remote_news) > 0:
+        if isinstance(remote_news, list):
             news = remote_news
         elif remote_news is None:
             # 尚未在 Supabase 初始化，自動寫入預設值

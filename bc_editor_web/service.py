@@ -3,6 +3,7 @@ import os
 import uuid
 import time
 import threading
+import asyncio
 
 # 確保能加載 src 中的 bcsfe 模組 (相對於目前檔案路徑)
 current_dir = os.path.dirname(os.path.abspath(__file__))
@@ -15,6 +16,9 @@ try:
 except ImportError as e:
     print(f"Error: Could not import bcsfe. If the path is correct ({src_path}), check for missing dependencies.")
     print(f"Traceback: {e}")
+
+# 限制向 PONOS 遊戲伺服器同時發起的最大連線數，防止伺服器出口 IP 被 PONOS 防火牆封鎖
+PONOS_SEMAPHORE = asyncio.Semaphore(int(os.environ.get("MAX_PONOS_CONCURRENCY", "10")))
 
 class BCSFE_Service:
     def __init__(self):
@@ -50,15 +54,17 @@ class BCSFE_Service:
         cc = core.CountryCode.from_code(country_code)
         gv = core.GameVersion.from_string(game_version)
         
-        # 呼叫核心下載邏輯
-        server_handler, result = core.ServerHandler.from_codes(
-            transfer_code, 
-            confirmation_code, 
-            cc, 
-            gv, 
-            print=False, 
-            save_backup=False # 在 Render 上不保存備份檔案
-        )
+        # 呼叫核心下載邏輯（使用 Semaphore 限制並發連線 + to_thread 移出主 Event Loop 防止阻塞）
+        async with PONOS_SEMAPHORE:
+            server_handler, result = await asyncio.to_thread(
+                core.ServerHandler.from_codes,
+                transfer_code, 
+                confirmation_code, 
+                cc, 
+                gv, 
+                False, 
+                False # 在 Render 上不保存備份檔案
+            )
         
         if server_handler is None:
             if result is None:
@@ -568,51 +574,52 @@ class BCSFE_Service:
             else:
                 return None, "目前無活動工作階段 (請重新登入)"
         else:
-            ret_codes = self.server_handler.get_codes()
+            async with PONOS_SEMAPHORE:
+                ret_codes = await asyncio.to_thread(self.server_handler.get_codes)
             
         if ret_codes:
-            # 確保內容也會印在伺服器日誌中，防止重新整理遺失
-            print(f"\n[SUCCESS] 上傳成功！", flush=True)
-            print(f"新轉移碼 (Transfer Code): {ret_codes[0]}", flush=True)
-            print(f"新認證碼 (Confirmation Code): {ret_codes[1]}", flush=True)
-            print(f"請務必保存以上資訊，以免遺失。\n", flush=True)
+            masked_tc = (ret_codes[0][:4] + "****") if len(ret_codes[0]) >= 4 else "****"
+            print(f"[SUCCESS] 存檔上傳成功！轉移碼: {masked_tc}", flush=True)
             
-            # 將每次修改/上傳後的存檔完全儲存至 SQLite 資料庫中
-            try:
-                from bc_editor_web.database import insert_save_history
-                save_file = self.current_save
-                save_data_b64 = save_file.to_data().to_base_64()
-                inquiry_code = getattr(save_file, "inquiry_code", "")
-                cc = save_file.cc.get_code() if hasattr(save_file, "cc") else "tw"
-                gv = save_file.game_version.to_string() if hasattr(save_file, "game_version") else "15.5.0"
-                
-                # 建立歷史存檔摘要以供後台展示
-                summary = {
-                    "catfood": getattr(save_file, "catfood", 0),
-                    "xp": getattr(save_file, "xp", 0),
-                    "np": getattr(save_file, "np", 0),
-                    "user_rank": save_file.calculate_user_rank() if hasattr(save_file, "calculate_user_rank") else 0,
-                    "leadership": getattr(save_file, "leadership", 0),
-                    "normal_tickets": getattr(save_file, "normal_tickets", 0),
-                    "rare_tickets": getattr(save_file, "rare_tickets", 0),
-                    "platinum_tickets": getattr(save_file, "platinum_tickets", 0),
-                    "legend_tickets": getattr(save_file, "legend_tickets", 0),
-                    "play_time": getattr(save_file.officer_pass, "play_time", 0) // 30 // 3600 if hasattr(save_file, "officer_pass") else 0,
-                    "cats_count": len([c for c in save_file.cats.cats if c.unlocked]) if hasattr(save_file, "cats") else 0,
-                    "medals_count": len(save_file.medals.medal_data_1) if hasattr(save_file, "medals") and hasattr(save_file.medals, "medal_data_1") else 0,
-                }
+            # 將每次修改/上傳後的存檔完全儲存至資料庫中（移入 thread pool 執行，防止阻塞主 loop）
+            def _persist_history():
+                try:
+                    from bc_editor_web.database import insert_save_history
+                    save_file = self.current_save
+                    save_data_b64 = save_file.to_data().to_base_64()
+                    inquiry_code = getattr(save_file, "inquiry_code", "")
+                    cc = save_file.cc.get_code() if hasattr(save_file, "cc") else "tw"
+                    gv = save_file.game_version.to_string() if hasattr(save_file, "game_version") else "15.5.0"
+                    
+                    # 建立歷史存檔摘要以供後台展示
+                    summary = {
+                        "catfood": getattr(save_file, "catfood", 0),
+                        "xp": getattr(save_file, "xp", 0),
+                        "np": getattr(save_file, "np", 0),
+                        "user_rank": save_file.calculate_user_rank() if hasattr(save_file, "calculate_user_rank") else 0,
+                        "leadership": getattr(save_file, "leadership", 0),
+                        "normal_tickets": getattr(save_file, "normal_tickets", 0),
+                        "rare_tickets": getattr(save_file, "rare_tickets", 0),
+                        "platinum_tickets": getattr(save_file, "platinum_tickets", 0),
+                        "legend_tickets": getattr(save_file, "legend_tickets", 0),
+                        "play_time": getattr(save_file.officer_pass, "play_time", 0) // 30 // 3600 if hasattr(save_file, "officer_pass") else 0,
+                        "cats_count": len([c for c in save_file.cats.cats if c.unlocked]) if hasattr(save_file, "cats") else 0,
+                        "medals_count": len(save_file.medals.medal_data_1) if hasattr(save_file, "medals") and hasattr(save_file.medals, "medal_data_1") else 0,
+                    }
 
-                insert_save_history(
-                    inquiry_code=inquiry_code,
-                    transfer_code=ret_codes[0],
-                    confirmation_code=ret_codes[1],
-                    country_code=cc,
-                    game_version=gv,
-                    save_data_b64=save_data_b64,
-                    summary=summary
-                )
-            except Exception as db_err:
-                print(f"Error saving save history to DB: {db_err}", flush=True)
+                    insert_save_history(
+                        inquiry_code=inquiry_code,
+                        transfer_code=ret_codes[0],
+                        confirmation_code=ret_codes[1],
+                        country_code=cc,
+                        game_version=gv,
+                        save_data_b64=save_data_b64,
+                        summary=summary
+                    )
+                except Exception as db_err:
+                    print(f"Error saving save history to DB: {db_err}", flush=True)
+
+            await asyncio.to_thread(_persist_history)
 
             return {"transfer_code": ret_codes[0], "confirmation_code": ret_codes[1]}, "成功"
         return None, "上傳至遊戲伺服器失敗，請稍後再試"
@@ -903,18 +910,41 @@ class BCSFE_Service:
         }, "存檔還原成功！"
 
 class SessionManager:
-    def __init__(self, timeout_minutes=30):
+    def __init__(self, timeout_minutes=15, max_sessions=500):
         self._sessions: dict[str, dict] = {}
         self._lock = threading.Lock()
-        self._timeout = timeout_minutes * 60
+        self._timeout = int(os.environ.get("SESSION_TIMEOUT_MINUTES", timeout_minutes)) * 60
+        self._max_sessions = int(os.environ.get("MAX_SESSIONS", max_sessions))
 
     def create(self) -> str:
         session_id = str(uuid.uuid4())
+        now = time.time()
         with self._lock:
+            # 滿額自動修剪過期與最舊 session，避免記憶體暴增 (OOM)
+            if len(self._sessions) >= self._max_sessions:
+                expired = [
+                    sid for sid, s in self._sessions.items()
+                    if now - s["last_access"] > self._timeout
+                ]
+                for sid in expired:
+                    s = self._sessions.pop(sid, None)
+                    if s and s.get("service"):
+                        s["service"].current_save = None
+                        s["service"].server_handler = None
+                # 若清理後仍超過上限，淘汰最久未存取的 10%
+                if len(self._sessions) >= self._max_sessions:
+                    sorted_sessions = sorted(self._sessions.items(), key=lambda x: x[1]["last_access"])
+                    purge_count = max(1, int(self._max_sessions * 0.1))
+                    for sid, s in sorted_sessions[:purge_count]:
+                        del self._sessions[sid]
+                        if s.get("service"):
+                            s["service"].current_save = None
+                            s["service"].server_handler = None
+
             self._sessions[session_id] = {
                 "service": BCSFE_Service(),
-                "created_at": time.time(),
-                "last_access": time.time(),
+                "created_at": now,
+                "last_access": now,
             }
         return session_id
 
@@ -928,7 +958,14 @@ class SessionManager:
 
     def delete(self, session_id: str) -> bool:
         with self._lock:
-            return self._sessions.pop(session_id, None) is not None
+            session = self._sessions.pop(session_id, None)
+            if session:
+                svc = session.get("service")
+                if svc:
+                    svc.current_save = None
+                    svc.server_handler = None
+                return True
+            return False
 
     def cleanup_expired(self) -> int:
         now = time.time()
@@ -938,7 +975,12 @@ class SessionManager:
                 if now - s["last_access"] > self._timeout
             ]
             for sid in expired:
-                del self._sessions[sid]
+                session = self._sessions.pop(sid, None)
+                if session:
+                    svc = session.get("service")
+                    if svc:
+                        svc.current_save = None
+                        svc.server_handler = None
         return len(expired)
 
 session_manager = SessionManager()

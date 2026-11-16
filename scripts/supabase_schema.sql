@@ -44,29 +44,56 @@ CREATE TABLE IF NOT EXISTS site_configs (
 );
 
 -- 啟用 RLS 政策 (Row Level Security) 說明：
--- 預設可開放 service_role / anon 讀寫，或依您的 Supabase API Key 設定授權
+-- 本專案為後端伺服器 (FastAPI) 存取架構，使用 service_role key 擁有完整權限。
+-- 啟用 RLS 並限制政策僅限 service_role 存取，嚴防 anon key 意外洩漏時導致帳號憑證外洩。
 ALTER TABLE save_history ENABLE ROW LEVEL SECURITY;
 ALTER TABLE inquiry_daily_usage ENABLE ROW LEVEL SECURITY;
 ALTER TABLE site_configs ENABLE ROW LEVEL SECURITY;
 
--- 允許已授權的 API Key 進行所有操作
+-- 僅允許後端 service_role 進行所有操作，禁止未經授權的 public / anon 存取敏感憑證
 DO $$
 BEGIN
+    -- 舊版 allow_all_* 政策若存在則先移除，避免 anon 公開權限殘留
+    DROP POLICY IF EXISTS allow_all_save_history ON save_history;
+    DROP POLICY IF EXISTS allow_all_inquiry_daily_usage ON inquiry_daily_usage;
+    DROP POLICY IF EXISTS allow_all_site_configs ON site_configs;
+
     IF NOT EXISTS (
-        SELECT 1 FROM pg_policies WHERE tablename = 'save_history' AND policyname = 'allow_all_save_history'
+        SELECT 1 FROM pg_policies WHERE tablename = 'save_history' AND policyname = 'service_role_all_save_history'
     ) THEN
-        CREATE POLICY allow_all_save_history ON save_history FOR ALL USING (true) WITH CHECK (true);
+        CREATE POLICY service_role_all_save_history ON save_history TO service_role FOR ALL USING (true) WITH CHECK (true);
     END IF;
 
     IF NOT EXISTS (
-        SELECT 1 FROM pg_policies WHERE tablename = 'inquiry_daily_usage' AND policyname = 'allow_all_inquiry_daily_usage'
+        SELECT 1 FROM pg_policies WHERE tablename = 'inquiry_daily_usage' AND policyname = 'service_role_all_inquiry_daily_usage'
     ) THEN
-        CREATE POLICY allow_all_inquiry_daily_usage ON inquiry_daily_usage FOR ALL USING (true) WITH CHECK (true);
+        CREATE POLICY service_role_all_inquiry_daily_usage ON inquiry_daily_usage TO service_role FOR ALL USING (true) WITH CHECK (true);
     END IF;
 
     IF NOT EXISTS (
-        SELECT 1 FROM pg_policies WHERE tablename = 'site_configs' AND policyname = 'allow_all_site_configs'
+        SELECT 1 FROM pg_policies WHERE tablename = 'site_configs' AND policyname = 'service_role_all_site_configs'
     ) THEN
-        CREATE POLICY allow_all_site_configs ON site_configs FOR ALL USING (true) WITH CHECK (true);
+        CREATE POLICY service_role_all_site_configs ON site_configs TO service_role FOR ALL USING (true) WITH CHECK (true);
     END IF;
 END $$;
+
+-- 4. 原子性累加詢問碼每日使用次數 RPC 函數 (避免高並發競爭條件)
+-- 明確指定 search_path = public, pg_temp 防範 SECURITY DEFINER 搜尋路徑注入攻擊
+CREATE OR REPLACE FUNCTION increment_inquiry_daily_usage(p_inquiry_code TEXT, p_usage_date TEXT)
+RETURNS INTEGER AS $$
+DECLARE
+    new_count INTEGER;
+BEGIN
+    INSERT INTO inquiry_daily_usage (inquiry_code, usage_date, count, last_used_at)
+    VALUES (p_inquiry_code, p_usage_date, 1, CURRENT_TIMESTAMP)
+    ON CONFLICT (inquiry_code, usage_date) DO UPDATE
+    SET count = inquiry_daily_usage.count + 1,
+        last_used_at = CURRENT_TIMESTAMP
+    RETURNING count INTO new_count;
+    RETURN new_count;
+END;
+$$ LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp;
+
+-- 限制僅允許 service_role 執行此 RPC，防範公開未授權調用
+REVOKE EXECUTE ON FUNCTION increment_inquiry_daily_usage(TEXT, TEXT) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION increment_inquiry_daily_usage(TEXT, TEXT) TO service_role;

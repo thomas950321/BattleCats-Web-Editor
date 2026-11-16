@@ -1,6 +1,7 @@
 import sqlite3
 import json
 import os
+from datetime import datetime, timezone
 from typing import Any
 
 DB_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "bc_editor.db")
@@ -407,14 +408,15 @@ def increment_inquiry_daily_count(inquiry_code: str, date_str: str) -> int:
                 new_cnt = current_cnt + 1
                 supabase_client.table("inquiry_daily_usage").update({
                     "count": new_cnt,
-                    "last_used_at": "now()"
+                    "last_used_at": datetime.now(timezone.utc).isoformat()
                 }).eq("inquiry_code", inquiry_code).eq("usage_date", date_str).execute()
                 return new_cnt
             else:
                 supabase_client.table("inquiry_daily_usage").insert({
                     "inquiry_code": inquiry_code,
                     "usage_date": date_str,
-                    "count": 1
+                    "count": 1,
+                    "last_used_at": datetime.now(timezone.utc).isoformat()
                 }).execute()
                 return 1
         except Exception as e:
@@ -525,8 +527,3 @@ def reset_inquiry_daily_usage(inquiry_code: str = None, date_str: str = None):
         print(f"[DATABASE] reset_inquiry_daily_usage warning: {e}", flush=True)
     except Exception as e:
         print(f"[DATABASE] reset_inquiry_daily_usage unexpected warning: {e}", flush=True)
-
-try:
-    init_db()
-except Exception as _e:
-    print(f"[DATABASE] Auto init_db failed: {_e}", flush=True)

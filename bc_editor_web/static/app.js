@@ -785,9 +785,10 @@ document.addEventListener('DOMContentLoaded', () => {
                     'X-Admin-Password': getAdminPassword()
                 }
             });
-            if (res.status === 401 || res.status === 403) {
+            if (res.status === 401 || res.status === 403 || res.status === 429) {
+                const errData = await res.json().catch(() => ({}));
                 adminPassword = null;
-                showNotification('管理員密碼錯誤，請重新確認', 'error');
+                showNotification(errData.detail || '管理員密碼錯誤，請重新確認', 'error');
                 closeAdminPanel();
                 return 'auth_error';
             }
@@ -1251,9 +1252,10 @@ document.addEventListener('DOMContentLoaded', () => {
                     'X-Admin-Password': getAdminPassword()
                 }
             });
-            if (res.status === 401 || res.status === 403) {
+            if (res.status === 401 || res.status === 403 || res.status === 429) {
+                const errData = await res.json().catch(() => ({}));
                 adminPassword = null;
-                showNotification('管理員密碼錯誤，請重新確認', 'error');
+                showNotification(errData.detail || '管理員密碼錯誤，請重新確認', 'error');
                 closeAdminPanel();
                 return;
             }
@@ -1546,9 +1548,10 @@ document.addEventListener('DOMContentLoaded', () => {
                     'X-Admin-Password': getAdminPassword()
                 }
             });
-            if (res.status === 401 || res.status === 403) {
+            if (res.status === 401 || res.status === 403 || res.status === 429) {
+                const errData = await res.json().catch(() => ({}));
                 adminPassword = null;
-                showNotification('管理員密碼錯誤，請重新確認', 'error');
+                showNotification(errData.detail || '管理員密碼錯誤，請重新確認', 'error');
                 closeAdminPanel();
                 return;
             }
@@ -1874,10 +1877,11 @@ document.addEventListener('DOMContentLoaded', () => {
             const res = await fetch('/admin/system/settings', {
                 headers: { 'X-Admin-Password': getAdminPassword() }
             });
-            if (res.status === 401 || res.status === 403) {
+            if (res.status === 401 || res.status === 403 || res.status === 429) {
+                const errData = await res.json().catch(() => ({}));
                 adminPassword = null;
                 window.adminPassword = null;
-                showNotification('管理員密碼錯誤，請重新確認', 'error');
+                showNotification(errData.detail || '管理員密碼錯誤，請重新確認', 'error');
                 closeAdminPanel();
                 return;
             }

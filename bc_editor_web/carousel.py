@@ -45,13 +45,13 @@ DEFAULT_SLIDES = [
 CONFIG_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "carousel_config.json")
 UPLOADS_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "static", "images", "uploads")
 
-ALLOWED_EXTENSIONS = {".png", ".jpg", ".jpeg", ".webp", ".gif", ".svg"}
+ALLOWED_EXTENSIONS = {".png", ".jpg", ".jpeg", ".webp", ".gif"}
 
 def get_carousel_slides(active_only: bool = False) -> List[Dict[str, Any]]:
     slides = None
     if database.use_supabase:
         remote_slides = database.get_site_config("carousel_config")
-        if isinstance(remote_slides, list) and len(remote_slides) > 0:
+        if isinstance(remote_slides, list):
             slides = remote_slides
         elif remote_slides is None:
             # 尚未在 Supabase 初始化，自動寫入預設值

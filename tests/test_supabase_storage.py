@@ -36,11 +36,25 @@ def test_supabase_site_configs_and_inquiry(monkeypatch):
     new_cnt = database.increment_inquiry_daily_count("test_inquiry", "2026-11-16")
     assert new_cnt == 3
     mock_client.table.return_value.update.assert_called()
+    update_arg = mock_client.table.return_value.update.call_args[0][0]
+    assert update_arg["last_used_at"] != "now()"
+    assert "T" in update_arg["last_used_at"]
 
     # 5. 測試 news.py 透過 Supabase 讀取與儲存
     news_list = news.get_news_list()
     assert len(news_list) >= 1
     assert news_list[0]["title"] == "Supabase 新聞"
+
+    # 測試 news.py 清空所有消息時不會誤被重置為預設消息
+    mock_client.table.return_value.select.return_value.eq.return_value.execute.return_value.data = [
+        {"value": []}
+    ]
+    empty_news = news.get_news_list()
+    assert empty_news == []
+
+    # 測試 carousel.py 清空所有輪播圖時不會誤被重置為預設輪播圖
+    empty_carousel = carousel.get_carousel_slides()
+    assert empty_carousel == []
 
     # 6. 測試 carousel.py 上傳圖片轉換為 Data URL (Supabase 模式下無狀態容器圖片持久化)
     test_bytes = b"fake_image_bytes"

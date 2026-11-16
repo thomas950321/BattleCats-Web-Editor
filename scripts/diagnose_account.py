@@ -20,12 +20,17 @@ from bcsfe import core
 core.core_data.init_data()
 
 # =============================================
-# ★ 請在此填入移植後的帳號代碼 ★
+# ★ 帳號代碼設定（優先使用環境變數或命令行參數，若無則提示輸入）★
 # =============================================
-TRANSFER_CODE    = "9fd158e68"
-CONFIRMATION_CODE = "4553"
-COUNTRY_CODE     = "tw"   # en / tw / jp / kr
-GAME_VERSION     = "13.6.0"
+TRANSFER_CODE = os.environ.get("DIAG_TRANSFER_CODE") or (sys.argv[1] if len(sys.argv) > 1 else "")
+CONFIRMATION_CODE = os.environ.get("DIAG_CONFIRMATION_CODE") or (sys.argv[2] if len(sys.argv) > 2 else "")
+COUNTRY_CODE = os.environ.get("DIAG_COUNTRY_CODE") or (sys.argv[3] if len(sys.argv) > 3 else "tw")   # en / tw / jp / kr
+GAME_VERSION = os.environ.get("DIAG_GAME_VERSION") or (sys.argv[4] if len(sys.argv) > 4 else "13.6.0")
+
+if not TRANSFER_CODE:
+    TRANSFER_CODE = input("請輸入轉移碼 (Transfer Code): ").strip()
+if not CONFIRMATION_CODE:
+    CONFIRMATION_CODE = input("請輸入認證碼 (Confirmation Code): ").strip()
 # =============================================
 
 PASS = "✅ PASS"
@@ -52,7 +57,9 @@ def section(title):
 print("="*60)
 print("  貓咪大戰爭 移植帳號診斷報告")
 print("="*60)
-print(f"\n[*] 正在登入: {TRANSFER_CODE} / {CONFIRMATION_CODE}")
+masked_tc = (TRANSFER_CODE[:4] + "****") if len(TRANSFER_CODE) >= 4 else "****"
+masked_cc = "****" + (CONFIRMATION_CODE[-4:] if len(CONFIRMATION_CODE) >= 4 else "")
+print(f"\n[*] 正在登入: {masked_tc} / {masked_cc}")
 
 cc = core.CountryCode.from_code(COUNTRY_CODE)
 gv = core.GameVersion.from_string(GAME_VERSION)

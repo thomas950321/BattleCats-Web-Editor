@@ -1,4 +1,5 @@
 import os
+import secrets
 from dotenv import load_dotenv
 load_dotenv()
 
@@ -33,9 +34,130 @@ ADMIN_PASSWORD = os.environ.get("ADMIN_PASSWORD")
 if not ADMIN_PASSWORD:
     raise RuntimeError("ADMIN_PASSWORD must be configured")
 
-def verify_admin_password(x_admin_password: Optional[str] = Header(None)):
-    if not x_admin_password or x_admin_password != ADMIN_PASSWORD:
+from collections import defaultdict
+import time
+import threading
+
+def get_client_ip(request: Request) -> str:
+    # 1. 優先使用 Cloudflare 注入且無法被用戶端偽造的真實連線 IP
+    cf_ip = request.headers.get("cf-connecting-ip")
+    if cf_ip and cf_ip.strip():
+        return cf_ip.strip()
+
+    # 2. 其次檢驗 True-Client-IP (常見於 Akamai / Cloudflare Enterprise)
+    true_client_ip = request.headers.get("true-client-ip")
+    if true_client_ip and true_client_ip.strip():
+        return true_client_ip.strip()
+
+    # 3. 處理反向代理傳遞的 X-Forwarded-For：
+    # 當客戶端自行注入 X-Forwarded-For: 1.2.3.4 時，反向代理（如 Render / Nginx）會將真實 IP 追加在最末端。
+    # 因此最右側的 IP 才是真實連線來源，取最右側可防範用戶端在前端任意偽造左側 IP。
+    forwarded = request.headers.get("x-forwarded-for")
+    if forwarded:
+        ips = [ip.strip() for ip in forwarded.split(",") if ip.strip()]
+        if ips:
+            return ips[-1]
+
+    return request.client.host if request.client else "unknown"
+
+class AdminLockoutManager:
+    """
+    管理員密碼防暴力破解鎖定管理器 (遵循 OWASP 規範)
+    - 預設連續錯誤達 3 次觸發安全鎖定
+    - 預設鎖定 15 分鐘 (900 秒)，可經由 ADMIN_LOCKOUT_SECONDS 環境變數調整
+    - 依來源 IP 隔離鎖定，避免單一來源惡意嘗試導致正常管理員被阻斷 (DoS 防禦)
+    """
+    def __init__(self, max_attempts: int = 3, lockout_seconds: int = 900):
+        self.max_attempts = max_attempts
+        self.lockout_seconds = lockout_seconds
+        self.records: dict[str, dict] = defaultdict(lambda: {"failed_attempts": 0, "locked_until": 0.0, "last_failed": 0.0})
+        self.lock = threading.Lock()
+
+    def check_lockout(self, ip: str) -> tuple[bool, int]:
+        now = time.time()
+        with self.lock:
+            rec = self.records.get(ip)
+            if not rec:
+                return False, 0
+            if rec["locked_until"] > now:
+                remaining = int(rec["locked_until"] - now) + 1
+                return True, remaining
+            if rec["locked_until"] > 0:
+                rec["failed_attempts"] = 0
+                rec["locked_until"] = 0.0
+            return False, 0
+
+    def record_failure(self, ip: str) -> tuple[int, int, bool]:
+        """
+        記錄一次密碼錯誤。
+        回傳：(累積錯誤次數, 剩餘嘗試次數, 是否觸發鎖定)
+        """
+        now = time.time()
+        with self.lock:
+            rec = self.records[ip]
+            if rec["failed_attempts"] > 0 and (now - rec["last_failed"] > self.lockout_seconds):
+                rec["failed_attempts"] = 0
+                rec["locked_until"] = 0.0
+
+            rec["failed_attempts"] += 1
+            rec["last_failed"] = now
+
+            if rec["failed_attempts"] >= self.max_attempts:
+                rec["locked_until"] = now + self.lockout_seconds
+                return rec["failed_attempts"], 0, True
+            else:
+                remaining = self.max_attempts - rec["failed_attempts"]
+                return rec["failed_attempts"], remaining, False
+
+    def record_success(self, ip: str):
+        """驗證成功後清除該 IP 錯誤紀錄"""
+        with self.lock:
+            if ip in self.records:
+                del self.records[ip]
+
+    def reset(self):
+        """重設所有鎖定紀錄 (供測試或重置使用)"""
+        with self.lock:
+            self.records.clear()
+
+admin_lockout = AdminLockoutManager(
+    max_attempts=int(os.environ.get("ADMIN_MAX_FAILED_ATTEMPTS", "3")),
+    lockout_seconds=int(os.environ.get("ADMIN_LOCKOUT_SECONDS", "900"))
+)
+
+def verify_admin_password(request: Request, x_admin_password: Optional[str] = Header(None)):
+    ip = get_client_ip(request)
+
+    # 1. 檢查該 IP 是否處於鎖定狀態
+    is_locked, remaining_sec = admin_lockout.check_lockout(ip)
+    if is_locked:
+        remaining_min = max(1, (remaining_sec + 59) // 60)
+        raise HTTPException(
+            status_code=429,
+            detail=f"管理員密碼連續錯誤達 {admin_lockout.max_attempts} 次，該 IP 已被暫時鎖定。請於 {remaining_min} 分鐘後（約 {remaining_sec} 秒）再試。",
+            headers={"Retry-After": str(remaining_sec)}
+        )
+
+    # 2. 驗證密碼
+    if not x_admin_password or not secrets.compare_digest(x_admin_password, ADMIN_PASSWORD):
+        if x_admin_password:
+            attempts, remaining, just_locked = admin_lockout.record_failure(ip)
+            if just_locked:
+                lockout_min = admin_lockout.lockout_seconds // 60
+                raise HTTPException(
+                    status_code=429,
+                    detail=f"管理員密碼連續錯誤達 {admin_lockout.max_attempts} 次！該 IP 已被安全鎖定 {lockout_min} 分鐘，期間內拒絕所有後台請求。",
+                    headers={"Retry-After": str(admin_lockout.lockout_seconds)}
+                )
+            raise HTTPException(
+                status_code=401,
+                detail=f"密碼錯誤，拒絕存取（連續錯誤 {attempts}/{admin_lockout.max_attempts} 次，剩餘 {remaining} 次機會）",
+                headers={"X-Admin-Remaining-Attempts": str(remaining)}
+            )
         raise HTTPException(status_code=401, detail="密碼錯誤，拒絕存取")
+
+    # 3. 驗證成功，清除錯誤計數
+    admin_lockout.record_success(ip)
 
 app = FastAPI(title="BCSFE Web Interface API")
 
@@ -59,6 +181,14 @@ if _allowed_origins:
 @app.middleware("http")
 async def add_security_headers(request: Request, call_next):
     response = await call_next(request)
+    path = request.url.path
+    if path.startswith("/static/"):
+        response.headers.setdefault("Cache-Control", "public, max-age=86400")
+    elif path in ("/robots.txt", "/sitemap.xml", "/manifest.json"):
+        response.headers.setdefault("Cache-Control", "public, max-age=3600")
+    elif path.startswith("/api/public/"):
+        response.headers.setdefault("Cache-Control", "public, max-age=60")
+
     response.headers.setdefault("Content-Security-Policy", "default-src 'self'; script-src 'self' https://cloud.umami.is; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; frame-ancestors 'none'")
     response.headers.setdefault("X-Frame-Options", "DENY")
     response.headers.setdefault("X-Content-Type-Options", "nosniff")
@@ -66,6 +196,42 @@ async def add_security_headers(request: Request, call_next):
     response.headers.setdefault("Permissions-Policy", "camera=(), microphone=(), geolocation=()")
     response.headers.setdefault("Strict-Transport-Security", "max-age=31536000; includeSubDomains")
     return response
+
+# --- 高並發防刷與 IP 速率限制器 ---
+from collections import defaultdict
+import time
+import threading
+
+class IPRateLimiter:
+    def __init__(self, max_requests: int = 20, window_seconds: int = 60):
+        self.max_requests = max_requests
+        self.window_seconds = window_seconds
+        self.requests: dict[str, list[float]] = defaultdict(list)
+        self.lock = threading.Lock()
+
+    def is_allowed(self, ip: str) -> bool:
+        if not ip or ip in ("127.0.0.1", "testclient", "localhost"):
+            return True
+        now = time.time()
+        with self.lock:
+            cutoff = now - self.window_seconds
+            timestamps = [t for t in self.requests[ip] if t > cutoff]
+            if len(timestamps) >= self.max_requests:
+                self.requests[ip] = timestamps
+                return False
+            timestamps.append(now)
+            self.requests[ip] = timestamps
+            return True
+
+    def cleanup(self):
+        now = time.time()
+        cutoff = now - self.window_seconds
+        with self.lock:
+            dead_ips = [ip for ip, ts in self.requests.items() if not ts or ts[-1] <= cutoff]
+            for ip in dead_ips:
+                del self.requests[ip]
+
+login_limiter = IPRateLimiter(max_requests=int(os.environ.get("RATE_LIMIT_LOGIN", "20")), window_seconds=60)
 
 def get_service_or_404(session_token: str) -> BCSFE_Service:
     svc = session_manager.get(session_token)
@@ -97,16 +263,17 @@ async def startup_event():
     from bc_editor_web import database
     database.init_db()
 
-# 定期清理過期 session（每 5 分鐘）
+# 定期清理過期 session 與 IP 限制計數器（每 2 分鐘）
 @app.on_event("startup")
 async def schedule_session_cleanup():
     import asyncio
     async def cleanup_loop():
         while True:
-            await asyncio.sleep(300)
+            await asyncio.sleep(120)
             expired = session_manager.cleanup_expired()
             if expired:
                 print(f"[session] cleaned {expired} expired sessions", flush=True)
+            login_limiter.cleanup()
     asyncio.create_task(cleanup_loop())
 
 # 掛載靜態檔案 (使用相對路徑)
@@ -153,7 +320,11 @@ async def manifest_json():
     )
 
 @app.post("/login")
-async def login(credentials: SaveLogin, x_editor_password: Optional[str] = Header(None)):
+async def login(credentials: SaveLogin, request: Request, x_editor_password: Optional[str] = Header(None)):
+    client_ip = get_client_ip(request)
+    if not login_limiter.is_allowed(client_ip):
+        raise HTTPException(status_code=429, detail="連線頻率過高，為保護系統請稍候 1 分鐘後再試。")
+
     from bc_editor_web.system_settings import get_system_settings, check_inquiry_daily_limit, record_inquiry_usage
     sys_settings = get_system_settings()
     if sys_settings.get("status") != "normal":
@@ -271,12 +442,22 @@ async def upload_save(x_session_token: str = Header(...)):
 
 
 @app.post("/save/transplant")
-async def transplant_save(req: TransplantRequest):
+async def transplant_save(req: TransplantRequest, request: Request):
     """
     移植帳號：把來源帳的進度移植到目標帳（空殼），保留目標帳的 Inquiry Code。
     使用獨立 session 避免干擾已登入的使用者。回傳目標帳上傳後的新引繼碼。
     """
+    client_ip = get_client_ip(request)
+    if not login_limiter.is_allowed(client_ip):
+        raise HTTPException(status_code=429, detail="連線頻率過高，為保護系統請稍候 1 分鐘後再試。")
+
     check_maintenance_or_raise()
+    from bc_editor_web.system_settings import get_system_settings
+    sys_settings = get_system_settings()
+    if not sys_settings.get("enable_advanced_mod", True):
+        msg = sys_settings.get("advanced_mod_disabled_message") or "進階功能維護中，暫停開放。"
+        raise HTTPException(status_code=403, detail=msg)
+
     # 建立臨時 session 執行移植，不影響使用者當前 session
     session_id = session_manager.create()
     svc = session_manager.get(session_id)

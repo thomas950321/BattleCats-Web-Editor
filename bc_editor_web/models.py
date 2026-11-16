@@ -1,5 +1,18 @@
-from pydantic import BaseModel
+import re
+from pydantic import BaseModel, field_validator
 from typing import Optional, List, Dict, Any
+
+SAFE_URL_PATTERN = re.compile(r"^https?://", re.IGNORECASE)
+
+def validate_safe_url(v: Optional[str]) -> str:
+    if v is None:
+        return ""
+    val = str(v).strip()
+    if not val:
+        return ""
+    if not SAFE_URL_PATTERN.match(val):
+        raise ValueError("link_url 必須以 http:// 或 https:// 開頭")
+    return val
 
 class SaveLogin(BaseModel):
     transfer_code: str
@@ -103,6 +116,11 @@ class CarouselSlide(BaseModel):
     enabled: bool = True
     order: Optional[int] = 0
 
+    @field_validator("link_url", mode="before")
+    @classmethod
+    def check_link_url(cls, v: Any) -> str:
+        return validate_safe_url(v)
+
 class CarouselUpdateRequest(BaseModel):
     slides: List[CarouselSlide]
 
@@ -116,6 +134,11 @@ class NewsItem(BaseModel):
     link_url: Optional[str] = ""
     enabled: bool = True
     order: Optional[int] = 0
+
+    @field_validator("link_url", mode="before")
+    @classmethod
+    def check_link_url(cls, v: Any) -> str:
+        return validate_safe_url(v)
 
 class NewsUpdateRequest(BaseModel):
     items: List[NewsItem]

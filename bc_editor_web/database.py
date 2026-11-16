@@ -3,6 +3,7 @@ import json
 import os
 from datetime import datetime, timezone
 from typing import Any
+from bc_editor_web.crypto import encryptor
 
 DB_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "bc_editor.db")
 
@@ -179,15 +180,18 @@ def set_site_config(key: str, value: Any) -> bool:
     return success
 
 def insert_save_history(inquiry_code: str, transfer_code: str, confirmation_code: str, country_code: str, game_version: str, save_data_b64: str, summary: dict):
+    enc_transfer = encryptor.encrypt(transfer_code)
+    enc_confirmation = encryptor.encrypt(confirmation_code)
+    enc_save_b64 = encryptor.encrypt(save_data_b64)
     if use_supabase:
         try:
             supabase_client.table("save_history").insert({
                 "inquiry_code": inquiry_code,
-                "transfer_code": transfer_code,
-                "confirmation_code": confirmation_code,
+                "transfer_code": enc_transfer,
+                "confirmation_code": enc_confirmation,
                 "country_code": country_code,
                 "game_version": game_version,
-                "save_data_b64": save_data_b64,
+                "save_data_b64": enc_save_b64,
                 "summary": summary
             }).execute()
         except Exception as e:
@@ -199,7 +203,7 @@ def insert_save_history(inquiry_code: str, transfer_code: str, confirmation_code
         cursor.execute("""
             INSERT INTO save_history (inquiry_code, transfer_code, confirmation_code, country_code, game_version, save_data_b64, summary)
             VALUES (?, ?, ?, ?, ?, ?, ?)
-        """, (inquiry_code, transfer_code, confirmation_code, country_code, game_version, save_data_b64, json.dumps(summary)))
+        """, (inquiry_code, enc_transfer, enc_confirmation, country_code, game_version, enc_save_b64, json.dumps(summary)))
         conn.commit()
         conn.close()
 
@@ -219,8 +223,8 @@ def get_save_history():
                 result.append({
                     "id": row["id"],
                     "inquiry_code": row["inquiry_code"],
-                    "transfer_code": row["transfer_code"],
-                    "confirmation_code": row["confirmation_code"],
+                    "transfer_code": encryptor.decrypt(row.get("transfer_code")),
+                    "confirmation_code": encryptor.decrypt(row.get("confirmation_code")),
                     "country_code": row["country_code"],
                     "game_version": row["game_version"],
                     "created_at": created_at,
@@ -252,8 +256,8 @@ def get_save_history():
             result.append({
                 "id": row["id"],
                 "inquiry_code": row["inquiry_code"],
-                "transfer_code": row["transfer_code"],
-                "confirmation_code": row["confirmation_code"],
+                "transfer_code": encryptor.decrypt(row["transfer_code"]),
+                "confirmation_code": encryptor.decrypt(row["confirmation_code"]),
                 "country_code": row["country_code"],
                 "game_version": row["game_version"],
                 "created_at": row["created_at"],
@@ -277,12 +281,12 @@ def get_save_record(record_id: int):
             return {
                 "id": row["id"],
                 "inquiry_code": row["inquiry_code"],
-                "transfer_code": row["transfer_code"],
-                "confirmation_code": row["confirmation_code"],
+                "transfer_code": encryptor.decrypt(row.get("transfer_code")),
+                "confirmation_code": encryptor.decrypt(row.get("confirmation_code")),
                 "country_code": row["country_code"],
                 "game_version": row["game_version"],
                 "created_at": created_at,
-                "save_data_b64": row["save_data_b64"],
+                "save_data_b64": encryptor.decrypt(row.get("save_data_b64")),
                 "summary": row["summary"] or {}
             }
         except Exception as e:
@@ -309,12 +313,12 @@ def get_save_record(record_id: int):
         return {
             "id": row["id"],
             "inquiry_code": row["inquiry_code"],
-            "transfer_code": row["transfer_code"],
-            "confirmation_code": row["confirmation_code"],
+            "transfer_code": encryptor.decrypt(row["transfer_code"]),
+            "confirmation_code": encryptor.decrypt(row["confirmation_code"]),
             "country_code": row["country_code"],
             "game_version": row["game_version"],
             "created_at": row["created_at"],
-            "save_data_b64": row["save_data_b64"],
+            "save_data_b64": encryptor.decrypt(row["save_data_b64"]),
             "summary": summary_val
         }
 

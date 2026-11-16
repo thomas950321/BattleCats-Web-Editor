@@ -16,6 +16,15 @@ document.addEventListener('DOMContentLoaded', () => {
             .replace(/'/g, '&#039;');
     }
 
+    function sanitizeUrl(rawUrl) {
+        if (!rawUrl || typeof rawUrl !== 'string') return '';
+        const trimmed = rawUrl.trim();
+        if (/^https?:\/\//i.test(trimmed)) {
+            return trimmed;
+        }
+        return '';
+    }
+
     // 元素引用
     const heroSection = document.getElementById('hero-activity-section');
     const loginPanel = document.getElementById('login-panel');
@@ -2176,11 +2185,11 @@ document.addEventListener('DOMContentLoaded', () => {
         slidesData.forEach(slide => {
             const slideEl = document.createElement('div');
             slideEl.className = 'hero-game-slide';
-            const hasLink = slide.link_url && slide.link_url.trim();
+            const safeLink = sanitizeUrl(slide.link_url);
             const pos = slide.image_position || 'center';
-            if (hasLink) {
+            if (safeLink) {
                 slideEl.innerHTML = `
-                    <a href="${escapeHtml(slide.link_url)}" target="_blank" rel="noopener noreferrer" translate="no">
+                    <a href="${escapeHtml(safeLink)}" target="_blank" rel="noopener noreferrer" translate="no">
                         <div class="hero-game-img" style="background-image: url('${escapeHtml(slide.image_url)}'); background-position: ${escapeHtml(pos)};" role="img" aria-label="${escapeHtml(slide.title)}"></div>
                     </a>
                 `;
@@ -2313,11 +2322,12 @@ document.addEventListener('DOMContentLoaded', () => {
 
             heroNewsList.innerHTML = '';
             items.forEach(item => {
-                const hasLink = Boolean(item.link_url && item.link_url.trim());
+                const safeLink = sanitizeUrl(item.link_url);
+                const hasLink = Boolean(safeLink);
                 const card = document.createElement(hasLink ? 'a' : 'div');
                 card.className = 'hero-news-card';
                 if (hasLink) {
-                    card.href = item.link_url.trim();
+                    card.href = safeLink;
                     card.target = '_blank';
                     card.rel = 'noopener noreferrer';
                 }

@@ -3,4 +3,4 @@ Allow: /
 Disallow: /admin/
 Disallow: /save/
 
-Sitemap: https://thomas950321-thomas0321.hf.space/sitemap.xml
+Sitemap: https://thomas950321-battlecats-editor.hf.space/sitemap.xml

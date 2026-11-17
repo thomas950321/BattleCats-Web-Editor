@@ -1495,6 +1495,9 @@ document.addEventListener('DOMContentLoaded', () => {
                 if (!res.ok) throw new Error(data.detail || '重置失敗');
                 adminCarouselSlides = data.slides || [];
                 renderAdminCarouselEditor();
+                try {
+                    localStorage.setItem('bc_cached_carousel', JSON.stringify(adminCarouselSlides));
+                } catch (e) {}
                 if (typeof loadPublicCarousel === 'function') loadPublicCarousel();
                 showNotification('已恢復官方預設輪播圖！', 'success');
             } catch (err) {
@@ -1527,6 +1530,9 @@ document.addEventListener('DOMContentLoaded', () => {
                 if (!res.ok) throw new Error(data.detail || '儲存失敗');
                 adminCarouselSlides = data.slides || [];
                 renderAdminCarouselEditor();
+                try {
+                    localStorage.setItem('bc_cached_carousel', JSON.stringify(adminCarouselSlides));
+                } catch (e) {}
                 if (typeof loadPublicCarousel === 'function') loadPublicCarousel();
                 showNotification('首頁輪播圖設定已儲存並生效！', 'success');
             } catch (err) {
@@ -1808,6 +1814,9 @@ document.addEventListener('DOMContentLoaded', () => {
                 if (!res.ok) throw new Error(data.detail || '重置失敗');
                 adminNewsItems = data.news || [];
                 renderAdminNewsEditor();
+                try {
+                    localStorage.setItem('bc_cached_news', JSON.stringify(adminNewsItems));
+                } catch (e) {}
                 if (typeof loadPublicNews === 'function') loadPublicNews();
                 showNotification('已恢復官方預設即時消息！', 'success');
             } catch (err) {
@@ -1839,6 +1848,9 @@ document.addEventListener('DOMContentLoaded', () => {
                 if (!res.ok) throw new Error(data.detail || '儲存失敗');
                 adminNewsItems = data.news || [];
                 renderAdminNewsEditor();
+                try {
+                    localStorage.setItem('bc_cached_news', JSON.stringify(adminNewsItems));
+                } catch (e) {}
                 if (typeof loadPublicNews === 'function') loadPublicNews();
                 showNotification('即時活動消息已儲存並生效！', 'success');
             } catch (err) {
@@ -2289,11 +2301,25 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     async function loadPublicCarousel() {
+        // 先嘗試從 localStorage 快取立即渲染，達到 0 毫秒秒開且徹底杜絕閃現預設圖
+        try {
+            const cached = localStorage.getItem('bc_cached_carousel');
+            if (cached) {
+                const parsed = JSON.parse(cached);
+                if (Array.isArray(parsed) && parsed.length > 0) {
+                    initHeroSlider(parsed);
+                }
+            }
+        } catch (e) {}
+
         try {
             const res = await fetch('/api/carousel');
             if (res.ok) {
                 const data = await res.json();
                 if (data.slides && data.slides.length > 0) {
+                    try {
+                        localStorage.setItem('bc_cached_carousel', JSON.stringify(data.slides));
+                    } catch (e) {}
                     initHeroSlider(data.slides);
                 }
             }
@@ -2308,47 +2334,69 @@ document.addEventListener('DOMContentLoaded', () => {
     // --- 即時活動消息 (Public Hero News) ---
     const heroNewsList = document.getElementById('heroNewsList');
 
+    function renderPublicNewsCards(items) {
+        if (!heroNewsList) return;
+        if (!items || items.length === 0) {
+            heroNewsList.innerHTML = '<div style="color: var(--muted); padding: 20px;">目前尚無最新消息</div>';
+            return;
+        }
+
+        heroNewsList.innerHTML = '';
+        items.forEach(item => {
+            const safeLink = sanitizeUrl(item.link_url);
+            const hasLink = Boolean(safeLink);
+            const card = document.createElement(hasLink ? 'a' : 'div');
+            card.className = 'hero-news-card';
+            if (hasLink) {
+                card.href = safeLink;
+                card.target = '_blank';
+                card.rel = 'noopener noreferrer';
+            }
+
+            let tagClass = '';
+            if (item.category === '公告') tagClass = 'tag-notice';
+            else if (item.category === '更新') tagClass = 'tag-update';
+            else if (item.category === '轉蛋') tagClass = 'tag-gacha';
+
+            const pos = item.image_position || 'center';
+
+            card.innerHTML = `
+                <div class="hero-news-card-banner" style="background-image: url('${escapeHtml(item.image_url)}'); background-position: ${escapeHtml(pos)};" role="img" aria-label="${escapeHtml(item.title)}"></div>
+                <div class="hero-news-card-meta">
+                    <span class="hero-news-tag ${tagClass}">${escapeHtml(item.category || '活動')}</span>
+                    <span class="hero-news-date">${escapeHtml(item.date || '')}</span>
+                </div>
+                <h3 class="hero-news-title">${escapeHtml(item.title)}</h3>
+            `;
+            heroNewsList.appendChild(card);
+        });
+    }
+
     async function loadPublicNews() {
         if (!heroNewsList) return;
+
+        // 先嘗試快取渲染
+        try {
+            const cached = localStorage.getItem('bc_cached_news');
+            if (cached) {
+                const parsed = JSON.parse(cached);
+                if (Array.isArray(parsed) && parsed.length > 0) {
+                    renderPublicNewsCards(parsed);
+                }
+            }
+        } catch (e) {}
+
         try {
             const res = await fetch('/api/news');
             if (!res.ok) return;
             const data = await res.json();
             const items = data.news || [];
-            if (items.length === 0) {
-                heroNewsList.innerHTML = '<div style="color: var(--muted); padding: 20px;">目前尚無最新消息</div>';
-                return;
+            if (items.length > 0) {
+                try {
+                    localStorage.setItem('bc_cached_news', JSON.stringify(items));
+                } catch (e) {}
             }
-
-            heroNewsList.innerHTML = '';
-            items.forEach(item => {
-                const safeLink = sanitizeUrl(item.link_url);
-                const hasLink = Boolean(safeLink);
-                const card = document.createElement(hasLink ? 'a' : 'div');
-                card.className = 'hero-news-card';
-                if (hasLink) {
-                    card.href = safeLink;
-                    card.target = '_blank';
-                    card.rel = 'noopener noreferrer';
-                }
-
-                let tagClass = '';
-                if (item.category === '公告') tagClass = 'tag-notice';
-                else if (item.category === '更新') tagClass = 'tag-update';
-                else if (item.category === '轉蛋') tagClass = 'tag-gacha';
-
-                const pos = item.image_position || 'center';
-
-                card.innerHTML = `
-                    <div class="hero-news-card-banner" style="background-image: url('${escapeHtml(item.image_url)}'); background-position: ${escapeHtml(pos)};" role="img" aria-label="${escapeHtml(item.title)}"></div>
-                    <div class="hero-news-card-meta">
-                        <span class="hero-news-tag ${tagClass}">${escapeHtml(item.category || '活動')}</span>
-                        <span class="hero-news-date">${escapeHtml(item.date || '')}</span>
-                    </div>
-                    <h3 class="hero-news-title">${escapeHtml(item.title)}</h3>
-                `;
-                heroNewsList.appendChild(card);
-            });
+            renderPublicNewsCards(items);
         } catch (e) {
             console.error('無法載入即時活動消息', e);
         }

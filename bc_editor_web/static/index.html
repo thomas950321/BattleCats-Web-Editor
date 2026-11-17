@@ -1580,20 +1580,7 @@ header h1 {
 
       <div class="hero-game-slider-wrap">
         <div class="hero-game-slider" id="heroGameSlider">
-          <div class="hero-game-track" id="heroGameTrack">
-            <div class="hero-game-slide">
-              <div class="hero-game-img" style="background-image: url('/static/images/img_game05_tw.webp');" role="img" aria-label="GO!GO! 貓咪大彈跳"></div>
-            </div>
-            <div class="hero-game-slide">
-              <div class="hero-game-img" style="background-image: url('/static/images/img_game02_tw.webp');" role="img" aria-label="貓咪大戰爭"></div>
-            </div>
-            <div class="hero-game-slide">
-              <div class="hero-game-img" style="background-image: url('/static/images/img_game01_tw.webp');" role="img" aria-label="Let’s Go Mightycat!"></div>
-            </div>
-            <div class="hero-game-slide">
-              <div class="hero-game-img" style="background-image: url('/static/images/img_game07_tw.webp');" role="img" aria-label="兩人一起！ 貓咪大戰爭"></div>
-            </div>
-          </div>
+          <div class="hero-game-track" id="heroGameTrack"></div>
         </div>
 
         <!-- 左右滑動控制按鈕 -->
@@ -1609,13 +1596,37 @@ header h1 {
         </button>
       </div>
 
-      <!-- 輪播指示點 -->
-      <div class="hero-slider-dots" id="heroSliderDots">
-        <button type="button" class="hero-dot active" data-index="0" aria-label="切換到第 1 個活動"></button>
-        <button type="button" class="hero-dot" data-index="1" aria-label="切換到第 2 個活動"></button>
-        <button type="button" class="hero-dot" data-index="2" aria-label="切換到第 3 個活動"></button>
-        <button type="button" class="hero-dot" data-index="3" aria-label="切換到第 4 個活動"></button>
-      </div>
+      <!-- 輪播指示點 (由快取/API動態生成，徹底杜絕刷新時閃現舊版預設圖) -->
+      <div class="hero-slider-dots" id="heroSliderDots"></div>
+      <script>
+        (function() {
+          try {
+            var cached = localStorage.getItem('bc_cached_carousel');
+            if (cached) {
+              var slides = JSON.parse(cached);
+              if (Array.isArray(slides) && slides.length > 0) {
+                var track = document.getElementById('heroGameTrack');
+                var dots = document.getElementById('heroSliderDots');
+                if (track) {
+                  track.innerHTML = slides.map(function(s) {
+                    var pos = s.image_position || 'center';
+                    var inner = '<div class="hero-game-img" style="background-image: url(\'' + s.image_url + '\'); background-position: ' + pos + ';" role="img" aria-label="' + (s.title || '') + '"></div>';
+                    if (s.link_url) {
+                      inner = '<a href="' + s.link_url + '" target="_blank" rel="noopener noreferrer">' + inner + '</a>';
+                    }
+                    return '<div class="hero-game-slide">' + inner + '</div>';
+                  }).join('');
+                }
+                if (dots) {
+                  dots.innerHTML = slides.map(function(_, i) {
+                    return '<button type="button" class="hero-dot' + (i === 0 ? ' active' : '') + '" data-index="' + i + '" aria-label="切換到第 ' + (i + 1) + ' 個活動"></button>';
+                  }).join('');
+                }
+              }
+            }
+          } catch(e) {}
+        })();
+      </script>
 
       <!-- 開始修改主按鈕 -->
       <div class="hero-start-btn-wrap">

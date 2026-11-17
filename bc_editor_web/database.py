@@ -51,7 +51,37 @@ def init_db():
             "（執行 scripts/supabase_schema.sql）："
             f" {e}"
         ) from e
+    
+    # 初始化預設設定（僅在資料庫中該 key 完全不存在時才補寫初始值，絕不覆蓋使用者既有設定）
+    init_default_configs_if_missing()
     print("[DATABASE] Supabase active. Target tables: 'save_history', 'inquiry_daily_usage', 'site_configs'.", flush=True)
+
+
+def init_default_configs_if_missing():
+    """確保 site_configs 擁有初始設定。若 key 已存在於 Supabase 則絕對保留，絕不覆蓋。"""
+    try:
+        existing_keys = set()
+        res = supabase_client.table("site_configs").select("key").execute()
+        if res.data:
+            existing_keys = {row["key"] for row in res.data if "key" in row}
+
+        from bc_editor_web.carousel import DEFAULT_SLIDES
+        from bc_editor_web.news import DEFAULT_NEWS
+        from bc_editor_web.system_settings import DEFAULT_SYSTEM_SETTINGS
+
+        if "carousel_config" not in existing_keys:
+            set_site_config("carousel_config", DEFAULT_SLIDES)
+            print("[DATABASE] Initialized carousel_config in Supabase with defaults.", flush=True)
+
+        if "news_config" not in existing_keys:
+            set_site_config("news_config", DEFAULT_NEWS)
+            print("[DATABASE] Initialized news_config in Supabase with defaults.", flush=True)
+
+        if "system_settings" not in existing_keys:
+            set_site_config("system_settings", DEFAULT_SYSTEM_SETTINGS)
+            print("[DATABASE] Initialized system_settings in Supabase with defaults.", flush=True)
+    except Exception as e:
+        print(f"[DATABASE] init_default_configs_if_missing notice: {e}", flush=True)
 
 
 # --- 全站設定與快取儲存 (Site Configs: news, carousel, system_settings) ---
@@ -59,7 +89,7 @@ def init_db():
 def get_site_config(key: str, default: Any = None) -> Any:
     """
     從 Supabase site_configs 資料表讀取指定 key 的配置資料。
-    讀取失敗時回傳 default，不再 fallback 到本地資料庫。
+    僅做唯讀查詢，絕不在此函式中自動寫入或覆蓋資料庫。
     """
     try:
         response = supabase_client.table("site_configs").select("value").eq("key", key).execute()
@@ -76,10 +106,12 @@ def set_site_config(key: str, value: Any) -> bool:
     """
     將指定 key 的配置資料寫入 Supabase site_configs 資料表。
     """
+    now_iso = datetime.now(timezone.utc).isoformat()
     try:
         supabase_client.table("site_configs").upsert({
             "key": key,
-            "value": value
+            "value": value,
+            "updated_at": now_iso
         }).execute()
         return True
     except Exception as e:
@@ -87,9 +119,16 @@ def set_site_config(key: str, value: Any) -> bool:
         try:
             chk = supabase_client.table("site_configs").select("key").eq("key", key).execute()
             if chk.data and len(chk.data) > 0:
-                supabase_client.table("site_configs").update({"value": value}).eq("key", key).execute()
+                supabase_client.table("site_configs").update({
+                    "value": value,
+                    "updated_at": now_iso
+                }).eq("key", key).execute()
             else:
-                supabase_client.table("site_configs").insert({"key": key, "value": value}).execute()
+                supabase_client.table("site_configs").insert({
+                    "key": key,
+                    "value": value,
+                    "updated_at": now_iso
+                }).execute()
             return True
         except Exception as e2:
             print(f"[DATABASE] Supabase fallback set_site_config for '{key}' failed: {e2}", flush=True)

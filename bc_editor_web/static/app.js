@@ -2357,6 +2357,32 @@ document.addEventListener('DOMContentLoaded', () => {
     // 初始化載入前台即時活動消息
     loadPublicNews();
 
+    // --- 使用者操作須知與風險承擔同意彈窗 (Start Mod User Disclaimer) ---
+    const startModDisclaimerModal = document.getElementById('startModDisclaimerModal');
+    const btnCancelStartMod = document.getElementById('btnCancelStartMod');
+    const btnConfirmStartMod = document.getElementById('btnConfirmStartMod');
+
+    function proceedToStartMod() {
+        if (heroSection) {
+            heroSection.classList.add('hidden');
+        }
+        if (sessionToken && dashboard) {
+            dashboard.classList.remove('hidden');
+            dashboard.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        } else if (loginPanel) {
+            loginPanel.classList.remove('hidden');
+            loginPanel.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            const tc = document.getElementById('transferCode');
+            if (tc) {
+                setTimeout(() => {
+                    tc.focus();
+                    tc.classList.add('input-focus-highlight');
+                    setTimeout(() => tc.classList.remove('input-focus-highlight'), 1200);
+                }, 250);
+            }
+        }
+    }
+
     // 「開始修改」按鈕：進入帳號輸入頁面（首頁輪播看板淡出/隱藏）
     if (btnStartMod) {
         btnStartMod.addEventListener('click', async () => {
@@ -2368,24 +2394,25 @@ document.addEventListener('DOMContentLoaded', () => {
                 return;
             }
 
-            if (heroSection) {
-                heroSection.classList.add('hidden');
+            // 彈出使用者須知與免責同意彈窗，使用者須確認同意後方可進入修改
+            if (startModDisclaimerModal) {
+                openLegalModal(startModDisclaimerModal);
+            } else {
+                proceedToStartMod();
             }
-            if (sessionToken && dashboard) {
-                dashboard.classList.remove('hidden');
-                dashboard.scrollIntoView({ behavior: 'smooth', block: 'start' });
-            } else if (loginPanel) {
-                loginPanel.classList.remove('hidden');
-                loginPanel.scrollIntoView({ behavior: 'smooth', block: 'start' });
-                const tc = document.getElementById('transferCode');
-                if (tc) {
-                    setTimeout(() => {
-                        tc.focus();
-                        tc.classList.add('input-focus-highlight');
-                        setTimeout(() => tc.classList.remove('input-focus-highlight'), 1200);
-                    }, 250);
-                }
-            }
+        });
+    }
+
+    if (btnCancelStartMod) {
+        btnCancelStartMod.addEventListener('click', () => {
+            closeLegalModal(startModDisclaimerModal);
+        });
+    }
+
+    if (btnConfirmStartMod) {
+        btnConfirmStartMod.addEventListener('click', () => {
+            closeLegalModal(startModDisclaimerModal);
+            proceedToStartMod();
         });
     }
 
@@ -2442,7 +2469,7 @@ document.addEventListener('DOMContentLoaded', () => {
         btnCloseCopyright.addEventListener('click', () => closeLegalModal(copyrightModal));
     }
 
-    [disclaimerModal, copyrightModal].forEach(modal => {
+    [disclaimerModal, copyrightModal, startModDisclaimerModal].forEach(modal => {
         if (!modal) return;
         modal.addEventListener('click', (e) => {
             if (e.target === modal) {
@@ -2455,6 +2482,7 @@ document.addEventListener('DOMContentLoaded', () => {
         if (e.key === 'Escape') {
             closeLegalModal(disclaimerModal);
             closeLegalModal(copyrightModal);
+            closeLegalModal(startModDisclaimerModal);
             closeSystemAlert();
             if (confirmReturnModal) confirmReturnModal.classList.add('hidden');
         }

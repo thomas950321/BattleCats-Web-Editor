@@ -1,10 +1,14 @@
 import os
-import json
 from datetime import datetime, timezone, timedelta
 from typing import Dict, Any, Tuple, List
 from bc_editor_web import database
 
-CONFIG_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "system_config.json")
+# =============================================================================
+# BattleCats-Web-Editor 系統營運設定與使用限制：純 Supabase 架構
+# - 設定一律儲存於 Supabase `site_configs` (key: "system_settings")
+# - 使用限制計數一律記錄於 Supabase `inquiry_daily_usage` 資料表
+# - 讀取時絕不自動覆蓋或寫入資料庫，防止網路瞬斷導致營運設定被洗掉
+# =============================================================================
 
 DEFAULT_SYSTEM_SETTINGS: Dict[str, Any] = {
     "status": "normal",  # "normal" | "maintenance" | "closed"
@@ -21,37 +25,32 @@ DEFAULT_SYSTEM_SETTINGS: Dict[str, Any] = {
 # 統一以台灣/台北時區 (UTC+8) 作為「今日」的日切基準
 TZ_TW = timezone(timedelta(hours=8))
 
+
 def get_today_str() -> str:
     return datetime.now(TZ_TW).strftime("%Y-%m-%d")
 
+
 def get_system_settings() -> Dict[str, Any]:
+    """
+    從 Supabase site_configs 讀取系統設定。
+    純唯讀，絕不在此處寫入或洗掉資料庫。
+    """
     data = None
     if database.use_supabase:
         remote = database.get_site_config("system_settings")
         if isinstance(remote, dict):
             data = remote
-        elif remote is None:
-            database.set_site_config("system_settings", DEFAULT_SYSTEM_SETTINGS)
-            data = dict(DEFAULT_SYSTEM_SETTINGS)
-
-    if data is None:
-        if not os.path.exists(CONFIG_FILE):
-            save_system_settings(DEFAULT_SYSTEM_SETTINGS)
-            return dict(DEFAULT_SYSTEM_SETTINGS)
-
-        try:
-            with open(CONFIG_FILE, "r", encoding="utf-8") as f:
-                data = json.load(f)
-            if not isinstance(data, dict):
-                data = DEFAULT_SYSTEM_SETTINGS
-        except Exception:
-            data = DEFAULT_SYSTEM_SETTINGS
 
     merged = dict(DEFAULT_SYSTEM_SETTINGS)
-    merged.update(data)
+    if isinstance(data, dict):
+        merged.update(data)
     return merged
 
+
 def save_system_settings(settings: Dict[str, Any]) -> Dict[str, Any]:
+    """
+    將系統營運設定寫入 Supabase site_configs 資料表。
+    """
     clean: Dict[str, Any] = {
         "status": str(settings.get("status") or "normal").strip().lower(),
         "maintenance_message": str(settings.get("maintenance_message") or DEFAULT_SYSTEM_SETTINGS["maintenance_message"]).strip(),
@@ -69,15 +68,8 @@ def save_system_settings(settings: Dict[str, Any]) -> Dict[str, Any]:
     if database.use_supabase:
         database.set_site_config("system_settings", clean)
 
-    try:
-        temp_file = CONFIG_FILE + ".tmp"
-        with open(temp_file, "w", encoding="utf-8") as f:
-            json.dump(clean, f, ensure_ascii=False, indent=2)
-        os.replace(temp_file, CONFIG_FILE)
-    except Exception as e:
-        print(f"[SYSTEM_SETTINGS] Local cache save failed: {e}", flush=True)
-
     return clean
+
 
 def check_inquiry_daily_limit(inquiry_code: str) -> Tuple[bool, str, int, int]:
     """
@@ -95,8 +87,6 @@ def check_inquiry_daily_limit(inquiry_code: str) -> Tuple[bool, str, int, int]:
     if not inquiry_code or not inquiry_code.strip():
         return True, "", 0, max_limit
 
-    # pyrefly: ignore [missing-import]
-    from bc_editor_web import database
     today_str = get_today_str()
     current_count = database.get_inquiry_daily_count(inquiry_code.strip(), today_str)
 
@@ -106,24 +96,21 @@ def check_inquiry_daily_limit(inquiry_code: str) -> Tuple[bool, str, int, int]:
 
     return True, "", current_count, max_limit
 
+
 def record_inquiry_usage(inquiry_code: str) -> int:
     """累計該詢問碼今日使用次數"""
     if not inquiry_code or not inquiry_code.strip():
         return 0
-    # pyrefly: ignore [missing-import]
-    from bc_editor_web import database
     today_str = get_today_str()
     return database.increment_inquiry_daily_count(inquiry_code.strip(), today_str)
 
+
 def get_today_usage_list() -> List[Dict[str, Any]]:
-    # pyrefly: ignore [missing-import]
-    from bc_editor_web import database
     today_str = get_today_str()
     return database.get_today_inquiry_usage(today_str)
 
+
 def reset_limits(inquiry_code: str = None) -> bool:
-    # pyrefly: ignore [missing-import]
-    from bc_editor_web import database
     today_str = get_today_str()
     database.reset_inquiry_daily_usage(inquiry_code=inquiry_code, date_str=today_str)
     return True

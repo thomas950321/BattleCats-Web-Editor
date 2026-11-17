@@ -69,13 +69,43 @@ def test_carousel_and_news_url_validation():
     with pytest.raises(ValidationError):
         NewsItem(image_url="https://example.com/pic.png", link_url="data:text/html;base64,PHNjcmlwdD4=")
 
-def test_database_sqlite_encryption_at_rest(tmp_path, monkeypatch):
-    # Set up temporary SQLite database
-    test_db = str(tmp_path / "test_bc_editor.db")
-    monkeypatch.setattr(db, "DB_PATH", test_db)
-    monkeypatch.setattr(db, "use_supabase", False)
+def test_database_encryption_at_rest(monkeypatch):
+    mock_storage = []
 
-    db.init_db()
+    class DummyQuery:
+        def order(self, *args, **kwargs):
+            return self
+        def limit(self, *args, **kwargs):
+            return self
+        def eq(self, *args, **kwargs):
+            return self
+        def execute(self):
+            class Res:
+                data = list(mock_storage)
+            return Res()
+
+    class DummyTable:
+        def __init__(self, name):
+            self.name = name
+        def insert(self, record):
+            rec = dict(record)
+            rec["id"] = 1
+            rec["created_at"] = "2026-11-17T00:00:00Z"
+            mock_storage.append(rec)
+            class Query:
+                def execute(self):
+                    class Res:
+                        data = [rec]
+                    return Res()
+            return Query()
+        def select(self, *args, **kwargs):
+            return DummyQuery()
+
+    class DummyClient:
+        def table(self, name):
+            return DummyTable(name)
+
+    monkeypatch.setattr(db, "supabase_client", DummyClient())
 
     dummy_inquiry = "inq_test_123"
     dummy_tc = "tc_secret_token"
@@ -94,19 +124,14 @@ def test_database_sqlite_encryption_at_rest(tmp_path, monkeypatch):
         summary=dummy_summary
     )
 
-    # 1. Verify data at rest is encrypted in SQLite directly
-    conn = sqlite3.connect(test_db)
-    cursor = conn.cursor()
-    cursor.execute("SELECT transfer_code, confirmation_code, save_data_b64 FROM save_history WHERE inquiry_code = ?", (dummy_inquiry,))
-    row = cursor.fetchone()
-    conn.close()
-
-    raw_stored_tc, raw_stored_cc, raw_stored_save = row
-    assert raw_stored_tc.startswith("$enc$gcm$")
-    assert raw_stored_cc.startswith("$enc$gcm$")
-    assert raw_stored_save.startswith("$enc$gcm$")
-    assert raw_stored_tc != dummy_tc
-    assert raw_stored_cc != dummy_cc
+    # 1. Verify data at rest is encrypted in Supabase payload directly
+    assert len(mock_storage) == 1
+    raw = mock_storage[0]
+    assert raw["transfer_code"].startswith("$enc$gcm$")
+    assert raw["confirmation_code"].startswith("$enc$gcm$")
+    assert raw["save_data_b64"].startswith("$enc$gcm$")
+    assert raw["transfer_code"] != dummy_tc
+    assert raw["confirmation_code"] != dummy_cc
 
     # 2. Verify get_save_history transparently decrypts
     history = db.get_save_history()

@@ -8,6 +8,40 @@ from bc_editor_web import system_settings
 
 client = TestClient(app)
 
+@pytest.fixture(autouse=True)
+def isolate_system_settings_db(monkeypatch):
+    """隔離測試環境，避免測試寫入或清空正式 Supabase 資料庫"""
+    memory_store = {
+        "system_settings": {
+            "status": "normal",
+            "daily_limit_enabled": True,
+            "daily_limit_count": 3,
+            "enable_item_mod": True,
+            "enable_advanced_mod": True,
+            "maintenance_message": "伺服器維護暫停開放，請稍後再試。",
+            "daily_limit_message": "今日此免費修改次數達上限，請明日再試或聯絡管理員。",
+            "item_mod_disabled_message": "道具修改功能維護中，暫停開放。",
+            "advanced_mod_disabled_message": "進階功能維護中，暫停開放。"
+        }
+    }
+    inquiry_usage = {}
+
+    monkeypatch.setattr(database, "get_site_config", lambda k, default=None: memory_store.get(k, default))
+    monkeypatch.setattr(database, "set_site_config", lambda k, v: memory_store.update({k: v}) or True)
+    monkeypatch.setattr(database, "get_inquiry_daily_count", lambda inq, dt: inquiry_usage.get((inq, dt), 0))
+    monkeypatch.setattr(database, "increment_inquiry_daily_count", lambda inq, dt: inquiry_usage.update({(inq, dt): inquiry_usage.get((inq, dt), 0) + 1}) or inquiry_usage[(inq, dt)])
+    def fake_reset(inquiry_code=None, date_str=None):
+        if inquiry_code:
+            inquiry_usage.pop((inquiry_code, date_str), None)
+        else:
+            inquiry_usage.clear()
+        return True
+    monkeypatch.setattr(database, "reset_inquiry_daily_usage", fake_reset)
+    monkeypatch.setattr(database, "get_today_inquiry_usage", lambda dt: [
+        {"inquiry_code": k[0], "count": v, "last_used_at": "2026-11-17T00:00:00Z"}
+        for k, v in inquiry_usage.items() if k[1] == dt
+    ])
+
 def test_public_system_status():
     res = client.get("/api/system/status")
     assert res.status_code == 200

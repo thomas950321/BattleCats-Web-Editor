@@ -1,8 +1,13 @@
 import os
-import json
 import uuid
 from typing import List, Dict, Any
 from bc_editor_web import database
+
+# =============================================================================
+# BattleCats-Web-Editor 活動消息管理：純 Supabase 架構
+# - 資料一律從 Supabase `site_configs` (key: "news_config") 讀取與儲存
+# - 讀取時絕不自動覆蓋或寫入資料庫，防止網路瞬斷導致自訂活動消息被洗掉
+# =============================================================================
 
 DEFAULT_NEWS = [
     {
@@ -11,6 +16,7 @@ DEFAULT_NEWS = [
         "date": "2026.11.02",
         "title": "【OPEN! 大氣球遊行】 貓咪，飛向天際！延伸企劃「LUCKY 貓戰大遊行」開幕！",
         "image_url": "/static/images/news_lucky.jpg",
+        "image_position": "center",
         "link_url": "",
         "enabled": True,
         "order": 1,
@@ -21,6 +27,7 @@ DEFAULT_NEWS = [
         "date": "2026.11.10",
         "title": "【版本更新】 15.5.0 最新章節、魔界篇與超絕轉蛋祭典同步展開！",
         "image_url": "/static/images/img_game02_tw.webp",
+        "image_position": "center",
         "link_url": "",
         "enabled": True,
         "order": 2,
@@ -31,37 +38,27 @@ DEFAULT_NEWS = [
         "date": "2026.11.15",
         "title": "【周邊商品】 貓咪大商店全新限定周邊與紀念抱枕正式開賣！",
         "image_url": "/static/images/img_game01_tw.webp",
+        "image_position": "center",
         "link_url": "",
         "enabled": True,
         "order": 3,
     },
 ]
 
-CONFIG_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "news_config.json")
 
 def get_news_list(active_only: bool = False) -> List[Dict[str, Any]]:
+    """
+    從 Supabase site_configs 資料表讀取活動消息。
+    純唯讀，絕不在此處寫入或洗掉資料庫。
+    """
     news = None
     if database.use_supabase:
         remote_news = database.get_site_config("news_config")
         if isinstance(remote_news, list):
             news = remote_news
-        elif remote_news is None:
-            # 尚未在 Supabase 初始化，自動寫入預設值
-            database.set_site_config("news_config", DEFAULT_NEWS)
-            news = list(DEFAULT_NEWS)
 
     if news is None:
-        if not os.path.exists(CONFIG_FILE):
-            save_news_list(DEFAULT_NEWS)
-            return [n for n in DEFAULT_NEWS if n["enabled"]] if active_only else list(DEFAULT_NEWS)
-
-        try:
-            with open(CONFIG_FILE, "r", encoding="utf-8") as f:
-                news = json.load(f)
-            if not isinstance(news, list):
-                news = DEFAULT_NEWS
-        except Exception:
-            news = DEFAULT_NEWS
+        news = [dict(n) for n in DEFAULT_NEWS]
 
     # 確保每個 news 具備預設 image_position
     for n in news:
@@ -74,7 +71,11 @@ def get_news_list(active_only: bool = False) -> List[Dict[str, Any]]:
         news = [n for n in news if n.get("enabled", True)]
     return news
 
+
 def save_news_list(news_items: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+    """
+    將活動消息寫入 Supabase site_configs 資料表。
+    """
     clean_items = []
     for idx, item in enumerate(news_items):
         item_id = str(item.get("id") or f"news-{uuid.uuid4().hex[:8]}")
@@ -103,15 +104,9 @@ def save_news_list(news_items: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
     if database.use_supabase:
         database.set_site_config("news_config", clean_items)
 
-    try:
-        temp_file = CONFIG_FILE + ".tmp"
-        with open(temp_file, "w", encoding="utf-8") as f:
-            json.dump(clean_items, f, ensure_ascii=False, indent=2)
-        os.replace(temp_file, CONFIG_FILE)
-    except Exception as e:
-        print(f"[NEWS] Local cache save failed: {e}", flush=True)
-
     return clean_items
 
+
 def reset_news_list() -> List[Dict[str, Any]]:
+    """管理員明確重設活動消息為預設清單"""
     return save_news_list(DEFAULT_NEWS)

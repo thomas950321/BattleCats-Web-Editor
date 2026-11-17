@@ -126,23 +126,29 @@ def test_cf_connecting_ip_and_anti_spoofing():
 
     admin_lockout.reset()
 
-def test_transplant_rate_limit_and_maintenance():
-    # 測試移植端點在進階功能關閉時能正確拒絕
-    from bc_editor_web.system_settings import save_system_settings
-    save_system_settings({"enable_advanced_mod": False})
-    try:
-        res = client.post(
-            "/save/transplant",
-            json={
-                "source_transfer_code": "SRC123456",
-                "source_confirmation_code": "1111",
-                "target_transfer_code": "TGT123456",
-                "target_confirmation_code": "2222",
-                "country_code": "tw",
-                "game_version": "15.5.0"
-            }
-        )
-        assert res.status_code == 403
-        assert "進階功能維護中" in res.json()["detail"]
-    finally:
-        save_system_settings({"enable_advanced_mod": True})
+def test_transplant_rate_limit_and_maintenance(monkeypatch):
+    # 測試移植端點在進階功能關閉時能正確拒絕（隔離記憶體，避免寫入正式 Supabase）
+    from bc_editor_web import database
+    memory_store = {
+        "system_settings": {
+            "status": "normal",
+            "enable_advanced_mod": False,
+            "advanced_mod_disabled_message": "進階功能維護中，暫停開放。"
+        }
+    }
+    monkeypatch.setattr(database, "get_site_config", lambda k, default=None: memory_store.get(k, default))
+    monkeypatch.setattr(database, "set_site_config", lambda k, v: memory_store.update({k: v}) or True)
+
+    res = client.post(
+        "/save/transplant",
+        json={
+            "source_transfer_code": "SRC123456",
+            "source_confirmation_code": "1111",
+            "target_transfer_code": "TGT123456",
+            "target_confirmation_code": "2222",
+            "country_code": "tw",
+            "game_version": "15.5.0"
+        }
+    )
+    assert res.status_code == 403
+    assert "進階功能維護中" in res.json()["detail"]

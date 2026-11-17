@@ -1653,6 +1653,37 @@ header h1 {
         <div class="hero-news-list" id="heroNewsList">
           <!-- JS 動態生成即時活動消息卡片 -->
         </div>
+        <script>
+          (function() {
+            try {
+              var cached = localStorage.getItem('bc_cached_news');
+              if (cached) {
+                var items = JSON.parse(cached);
+                if (Array.isArray(items) && items.length > 0) {
+                  var list = document.getElementById('heroNewsList');
+                  if (list) {
+                    list.innerHTML = items.map(function(item) {
+                      var safeLink = (item.link_url && !/^javascript:/i.test(item.link_url)) ? item.link_url : '';
+                      var tagClass = '';
+                      if (item.category === '公告') tagClass = 'tag-notice';
+                      else if (item.category === '更新') tagClass = 'tag-update';
+                      else if (item.category === '轉蛋') tagClass = 'tag-gacha';
+                      var pos = item.image_position || 'center';
+                      var banner = '<div class="hero-news-card-banner" style="background-image: url(\'' + (item.image_url || '') + '\'); background-position: ' + pos + ';" role="img" aria-label="' + (item.title || '') + '"></div>';
+                      var meta = '<div class="hero-news-card-meta"><span class="hero-news-tag ' + tagClass + '">' + (item.category || '活動') + '</span><span class="hero-news-date">' + (item.date || '') + '</span></div>';
+                      var title = '<h3 class="hero-news-title">' + (item.title || '') + '</h3>';
+                      var content = banner + meta + title;
+                      if (safeLink) {
+                        return '<a href="' + safeLink + '" target="_blank" rel="noopener noreferrer" class="hero-news-card">' + content + '</a>';
+                      }
+                      return '<div class="hero-news-card">' + content + '</div>';
+                    }).join('');
+                  }
+                }
+              }
+            } catch(e) {}
+          })();
+        </script>
       </div>
     </section>
 

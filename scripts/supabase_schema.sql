@@ -61,19 +61,19 @@ BEGIN
     IF NOT EXISTS (
         SELECT 1 FROM pg_policies WHERE tablename = 'save_history' AND policyname = 'service_role_all_save_history'
     ) THEN
-        CREATE POLICY service_role_all_save_history ON save_history TO service_role FOR ALL USING (true) WITH CHECK (true);
+        CREATE POLICY service_role_all_save_history ON save_history FOR ALL TO service_role USING (true) WITH CHECK (true);
     END IF;
 
     IF NOT EXISTS (
         SELECT 1 FROM pg_policies WHERE tablename = 'inquiry_daily_usage' AND policyname = 'service_role_all_inquiry_daily_usage'
     ) THEN
-        CREATE POLICY service_role_all_inquiry_daily_usage ON inquiry_daily_usage TO service_role FOR ALL USING (true) WITH CHECK (true);
+        CREATE POLICY service_role_all_inquiry_daily_usage ON inquiry_daily_usage FOR ALL TO service_role USING (true) WITH CHECK (true);
     END IF;
 
     IF NOT EXISTS (
         SELECT 1 FROM pg_policies WHERE tablename = 'site_configs' AND policyname = 'service_role_all_site_configs'
     ) THEN
-        CREATE POLICY service_role_all_site_configs ON site_configs TO service_role FOR ALL USING (true) WITH CHECK (true);
+        CREATE POLICY service_role_all_site_configs ON site_configs FOR ALL TO service_role USING (true) WITH CHECK (true);
     END IF;
 END $$;
 

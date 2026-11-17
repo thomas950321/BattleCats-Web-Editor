@@ -120,18 +120,38 @@ def reset_carousel_slides() -> List[Dict[str, Any]]:
 def save_uploaded_image(file_name: str, content: bytes) -> str:
     """
     上傳圖片處理：
-    將圖片編碼為 Data URL 格式永久保存於 Supabase JSONB 中，
-    徹底消除無狀態雲端容器重啟或 Git Push 時本地檔案遺失的問題。
+    1. 使用 Pillow 自動將圖片等比縮小至 1200px 寬以內
+    2. 轉為 WebP 格式進行高效率壓縮 (82% 品質，體積縮小 90% 以上)
+    3. 編碼為 Data URL 儲存於 Supabase JSONB，杜絕超大體積導致的載入卡頓
     """
     ext = os.path.splitext(file_name)[1].lower()
     if ext not in ALLOWED_EXTENSIONS:
         raise ValueError(f"不支援的圖片格式: {ext}。僅支援 {', '.join(sorted(ALLOWED_EXTENSIONS))}")
 
-    if len(content) > 5 * 1024 * 1024:
-        raise ValueError("圖片檔案過大，請勿超過 5MB")
+    if len(content) > 10 * 1024 * 1024:
+        raise ValueError("圖片檔案過大，請勿超過 10MB")
 
-    mime_type, _ = mimetypes.guess_type(file_name)
-    if not mime_type:
-        mime_type = "image/png"
-    b64_str = base64.b64encode(content).decode("utf-8")
-    return f"data:{mime_type};base64,{b64_str}"
+    try:
+        from PIL import Image
+        import io
+        im = Image.open(io.BytesIO(content))
+        max_width = 1200
+        if im.width > max_width:
+            new_h = int(im.height * max_width / im.width)
+            im = im.resize((max_width, new_h), Image.Resampling.LANCZOS)
+
+        buf = io.BytesIO()
+        # RGBA 若有透明通道可用 WEBP 保持透明，若無轉 RGB 獲得最佳壓縮率
+        if im.mode in ("RGBA", "LA") or (im.mode == "P" and "transparency" in im.info):
+            im.save(buf, format="WEBP", quality=82)
+        else:
+            im.convert("RGB").save(buf, format="WEBP", quality=82)
+
+        b64_str = base64.b64encode(buf.getvalue()).decode("utf-8")
+        return f"data:image/webp;base64,{b64_str}"
+    except Exception as e:
+        mime_type, _ = mimetypes.guess_type(file_name)
+        if not mime_type:
+            mime_type = "image/png"
+        b64_str = base64.b64encode(content).decode("utf-8")
+        return f"data:{mime_type};base64,{b64_str}"

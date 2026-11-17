@@ -245,7 +245,7 @@ async def global_exception_handler(request: Request, exc: Exception):
     err_str = str(exc)
     user_msg = "伺服器發生未預期的錯誤。"
     if "sqlite" in err_str.lower() or "database" in err_str.lower() or "no such table" in err_str.lower():
-        user_msg = "資料庫發生錯誤 (可能是資料庫檔案損壞或尚未初始化)。"
+        user_msg = "資料庫發生錯誤（可能是 Supabase 連線異常）。"
     elif "FailedToLoadError" in err_str or "ValueError" in err_str:
         user_msg = "存檔解析失敗 (可能是遊戲版本不符或存檔已損毀)。"
     

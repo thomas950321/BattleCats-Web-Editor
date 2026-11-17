@@ -378,24 +378,53 @@ def check_maintenance_or_raise():
         msg = sys_settings.get("maintenance_message") or "伺服器維護中，修改器暫停開放，請稍後再試。"
         raise HTTPException(status_code=503, detail=msg)
 
+def _has_effective_change(options) -> bool:
+    """判斷一個修改選項物件是否真的要求任何變更。
+
+    前端在每次儲存時都會送出完整的 advanced / stages 物件（裡面全部是 false），
+    Pydantic 模型本身永遠是 truthy，不能直接用 `if updates.advanced` 判斷，
+    否則關閉進階功能後連沒用進階功能的存檔也會被擋下。
+    只有當其中有任何「真正啟用的值」才算有要求：
+    - bool True、非空字串 / list / dict；
+    - 明確指定的數字（含 0，例如把貓罐頭改成 0）。
+    """
+    if options is None:
+        return False
+    data = options.model_dump(exclude_none=True)
+
+    def _effective(value) -> bool:
+        if isinstance(value, bool):
+            return value
+        if isinstance(value, (int, float)):
+            return True
+        if isinstance(value, str):
+            return value.strip() != ""
+        if isinstance(value, (list, tuple, set)):
+            return any(_effective(v) for v in value)
+        if isinstance(value, dict):
+            return any(_effective(v) for v in value.values())
+        return value is not None
+
+    return _effective(data)
+
 @app.post("/save/patch")
 async def patch_save(updates: SavePatchRequest, x_session_token: str = Header(...)):
     check_maintenance_or_raise()
     from bc_editor_web.system_settings import get_system_settings
     sys_settings = get_system_settings()
-    if (updates.items or updates.stages) and not sys_settings.get("enable_item_mod", True):
+    if (_has_effective_change(updates.items) or _has_effective_change(updates.stages)) and not sys_settings.get("enable_item_mod", True):
         msg = sys_settings.get("item_mod_disabled_message") or "道具修改功能維護中，暫停開放。"
         raise HTTPException(status_code=403, detail=msg)
-    if updates.advanced and not sys_settings.get("enable_advanced_mod", True):
+    if _has_effective_change(updates.advanced) and not sys_settings.get("enable_advanced_mod", True):
         msg = sys_settings.get("advanced_mod_disabled_message") or "進階功能維護中，暫停開放。"
         raise HTTPException(status_code=403, detail=msg)
 
     svc = get_service_or_404(x_session_token)
-    if updates.items:
+    if _has_effective_change(updates.items):
         svc.patch_items(updates.items.model_dump(exclude_unset=True))
-    if updates.stages:
+    if _has_effective_change(updates.stages):
         svc.patch_stages(updates.stages.model_dump(exclude_unset=True))
-    if updates.advanced:
+    if _has_effective_change(updates.advanced):
         await svc.patch_advanced(updates.advanced.model_dump(exclude_unset=True))
 
     # T-010：回傳批次解鎖的逐一結果

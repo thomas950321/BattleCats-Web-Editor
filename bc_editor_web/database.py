@@ -1,7 +1,8 @@
 import json
 import os
+import time
 from datetime import datetime, timezone
-from typing import Any
+from typing import Any, Optional
 from bc_editor_web.crypto import encryptor
 
 # =============================================================================
@@ -304,3 +305,33 @@ def reset_inquiry_daily_usage(inquiry_code: str = None, date_str: str = None):
     except Exception as e:
         print(f"[DATABASE] Supabase reset_inquiry_daily_usage warning: {e}", flush=True)
         return
+
+
+# --- IP 安全鎖定狀態持久化 (ip_lockouts) ---
+
+def get_ip_lockout(ip: str) -> Optional[dict]:
+    try:
+        response = supabase_client.table("ip_lockouts").select("*").eq("ip", ip).execute()
+        if response.data and len(response.data) > 0:
+            return response.data[0]
+        return None
+    except Exception:
+        return None
+
+def set_ip_lockout(ip: str, failed_attempts: int, locked_until: float):
+    try:
+        supabase_client.table("ip_lockouts").upsert({
+            "ip": ip,
+            "failed_attempts": failed_attempts,
+            "locked_until": locked_until,
+            "last_failed": time.time()
+        }).execute()
+    except Exception as e:
+        print(f"[DATABASE] set_ip_lockout failed: {e}", flush=True)
+
+def clear_ip_lockout(ip: str):
+    try:
+        supabase_client.table("ip_lockouts").delete().eq("ip", ip).execute()
+    except Exception as e:
+        print(f"[DATABASE] clear_ip_lockout failed: {e}", flush=True)
+

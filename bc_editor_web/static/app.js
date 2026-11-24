@@ -1363,7 +1363,8 @@ document.addEventListener('DOMContentLoaded', () => {
             titleInput.addEventListener('input', (e) => { slide.title = e.target.value; });
             imgInput.addEventListener('input', (e) => {
                 slide.image_url = e.target.value.trim();
-                previewEl.style.backgroundImage = `url('${slide.image_url}')`;
+                const safeUrl = slide.image_url.replace(/\\/g, "\\\\").replace(/'/g, "\\'");
+                previewEl.style.backgroundImage = `url('${safeUrl}')`;
             });
             linkInput.addEventListener('input', (e) => { slide.link_url = e.target.value.trim(); });
             enabledCb.addEventListener('change', (e) => { slide.enabled = e.target.checked; });
@@ -1678,7 +1679,8 @@ document.addEventListener('DOMContentLoaded', () => {
             titleInput.addEventListener('input', (e) => { item.title = e.target.value; });
             imgInput.addEventListener('input', (e) => {
                 item.image_url = e.target.value.trim();
-                previewEl.style.backgroundImage = `url('${item.image_url}')`;
+                const safeUrl = item.image_url.replace(/\\/g, "\\\\").replace(/'/g, "\\'");
+                previewEl.style.backgroundImage = `url('${safeUrl}')`;
             });
             linkInput.addEventListener('input', (e) => { item.link_url = e.target.value.trim(); });
             enabledCb.addEventListener('change', (e) => { item.enabled = e.target.checked; });

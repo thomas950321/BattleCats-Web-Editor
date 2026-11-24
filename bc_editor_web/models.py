@@ -14,11 +14,46 @@ def validate_safe_url(v: Optional[str]) -> str:
         raise ValueError("link_url 必須以 http:// 或 https:// 開頭")
     return val
 
+def check_transfer_code(v: str, allow_test: bool = True) -> str:
+    val = (v or "").strip()
+    if allow_test and val == "TEST":
+        return val
+    if not re.match(r"^[a-zA-Z0-9]{9}$", val):
+        raise ValueError("轉移碼必須為 9 位英數字")
+    return val
+
+def check_confirmation_code(v: str) -> str:
+    val = (v or "").strip()
+    if not re.match(r"^\d{4}$", val):
+        raise ValueError("認證碼必須為 4 位數字")
+    return val
+
+def check_country_code(v: str) -> str:
+    val = (v or "").strip().lower()
+    if val not in ("tw", "en", "jp", "kr"):
+        raise ValueError("國家碼必須為 tw/en/jp/kr")
+    return val
+
 class SaveLogin(BaseModel):
     transfer_code: str
     confirmation_code: str
     country_code: str = "en"
     game_version: str = "15.5.0"
+
+    @field_validator("transfer_code")
+    @classmethod
+    def validate_transfer_code(cls, v: str) -> str:
+        return check_transfer_code(v, allow_test=True)
+
+    @field_validator("confirmation_code")
+    @classmethod
+    def validate_confirmation_code(cls, v: str) -> str:
+        return check_confirmation_code(v)
+
+    @field_validator("country_code")
+    @classmethod
+    def validate_country_code(cls, v: str) -> str:
+        return check_country_code(v)
 
 class TransplantRequest(BaseModel):
     """移植帳號請求：把來源帳的進度移植到目標帳（空殼）中"""
@@ -29,12 +64,47 @@ class TransplantRequest(BaseModel):
     country_code: str = "en"
     game_version: str = "15.5.0"
 
+    @field_validator("source_transfer_code", "target_transfer_code")
+    @classmethod
+    def validate_transplant_codes(cls, v: str) -> str:
+        return check_transfer_code(v, allow_test=True)
+
+    @field_validator("source_confirmation_code", "target_confirmation_code")
+    @classmethod
+    def validate_transplant_confirmations(cls, v: str) -> str:
+        return check_confirmation_code(v)
+
+    @field_validator("country_code")
+    @classmethod
+    def validate_country_code(cls, v: str) -> str:
+        return check_country_code(v)
+
 class RestoreRequest(BaseModel):
     record_id: int
     target_transfer_code: Optional[str] = None
     target_confirmation_code: Optional[str] = None
     country_code: str = "en"
     game_version: str = "15.5.0"
+
+    @field_validator("target_transfer_code")
+    @classmethod
+    def validate_restore_transfer(cls, v: Optional[str]) -> Optional[str]:
+        if v is not None and v != "":
+            return check_transfer_code(v, allow_test=True)
+        return v
+
+    @field_validator("target_confirmation_code")
+    @classmethod
+    def validate_restore_confirmation(cls, v: Optional[str]) -> Optional[str]:
+        if v is not None and v != "":
+            return check_confirmation_code(v)
+        return v
+
+    @field_validator("country_code")
+    @classmethod
+    def validate_country_code(cls, v: str) -> str:
+        return check_country_code(v)
+
 
 class ItemUpdate(BaseModel):
     catfood: Optional[int] = None

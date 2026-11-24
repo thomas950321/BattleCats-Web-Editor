@@ -39,32 +39,45 @@ import time
 import threading
 
 def get_client_ip(request: Request) -> str:
-    # 1. 優先使用 Cloudflare 注入且無法被用戶端偽造的真實連線 IP
-    cf_ip = request.headers.get("cf-connecting-ip")
-    if cf_ip and cf_ip.strip():
-        return cf_ip.strip()
+    # HF Spaces / Render 等平台在反向代理後方。
+    # 僅當請求來自受信任代理時才信任 X-Forwarded-For 等 header。
+    # 否則直接使用 TCP 連線來源 IP。
+    client_host = request.client.host if request.client else "unknown"
 
-    # 2. 其次檢驗 True-Client-IP (常見於 Akamai / Cloudflare Enterprise)
-    true_client_ip = request.headers.get("true-client-ip")
-    if true_client_ip and true_client_ip.strip():
-        return true_client_ip.strip()
+    is_trusted_proxy = (
+        client_host in ("127.0.0.1", "localhost", "testclient", "::1")
+        or client_host.startswith("10.")
+        or client_host.startswith("172.")
+        or client_host.startswith("192.168.")
+    )
 
-    # 3. 處理反向代理傳遞的 X-Forwarded-For：
-    # 當客戶端自行注入 X-Forwarded-For: 1.2.3.4 時，反向代理（如 Render / Nginx）會將真實 IP 追加在最末端。
-    # 因此最右側的 IP 才是真實連線來源，取最右側可防範用戶端在前端任意偽造左側 IP。
+    if not is_trusted_proxy:
+        return client_host
+
+    # 受信任代理：使用 X-Forwarded-For（取最後一個 IP，即代理添加的真實 IP）
     forwarded = request.headers.get("x-forwarded-for")
     if forwarded:
         ips = [ip.strip() for ip in forwarded.split(",") if ip.strip()]
         if ips:
             return ips[-1]
 
-    return request.client.host if request.client else "unknown"
+    # Cloudflare 環境（若使用 Cloudflare Tunnel）
+    cf_ip = request.headers.get("cf-connecting-ip")
+    if cf_ip and cf_ip.strip():
+        return cf_ip.strip()
+
+    true_client_ip = request.headers.get("true-client-ip")
+    if true_client_ip and true_client_ip.strip():
+        return true_client_ip.strip()
+
+    return client_host
 
 class AdminLockoutManager:
     """
     管理員密碼防暴力破解鎖定管理器 (遵循 OWASP 規範)
     - 預設連續錯誤達 3 次觸發安全鎖定
     - 預設鎖定 15 分鐘 (900 秒)，可經由 ADMIN_LOCKOUT_SECONDS 環境變數調整
+    - 支援 Supabase 持久化儲存，重啟不失效；具備記憶體容錯回退
     - 依來源 IP 隔離鎖定，避免單一來源惡意嘗試導致正常管理員被阻斷 (DoS 防禦)
     """
     def __init__(self, max_attempts: int = 3, lockout_seconds: int = 900):
@@ -73,18 +86,35 @@ class AdminLockoutManager:
         self.records: dict[str, dict] = defaultdict(lambda: {"failed_attempts": 0, "locked_until": 0.0, "last_failed": 0.0})
         self.lock = threading.Lock()
 
+    def _get_record(self, ip: str) -> dict:
+        try:
+            from bc_editor_web import database
+            rec = database.get_ip_lockout(ip)
+            if rec:
+                return dict(rec)
+        except Exception:
+            pass
+        return self.records.get(ip) or {"failed_attempts": 0, "locked_until": 0.0, "last_failed": 0.0}
+
+    def _save_record(self, ip: str, rec: dict):
+        self.records[ip] = rec
+        try:
+            from bc_editor_web import database
+            database.set_ip_lockout(ip, rec["failed_attempts"], rec["locked_until"])
+        except Exception:
+            pass
+
     def check_lockout(self, ip: str) -> tuple[bool, int]:
-        now = time.time()
         with self.lock:
-            rec = self.records.get(ip)
+            rec = self._get_record(ip)
             if not rec:
                 return False, 0
-            if rec["locked_until"] > now:
+            now = time.time()
+            if rec.get("locked_until", 0) > now:
                 remaining = int(rec["locked_until"] - now) + 1
                 return True, remaining
-            if rec["locked_until"] > 0:
-                rec["failed_attempts"] = 0
-                rec["locked_until"] = 0.0
+            if rec.get("locked_until", 0) > 0:
+                self.record_success(ip)
             return False, 0
 
     def record_failure(self, ip: str) -> tuple[int, int, bool]:
@@ -94,19 +124,21 @@ class AdminLockoutManager:
         """
         now = time.time()
         with self.lock:
-            rec = self.records[ip]
-            if rec["failed_attempts"] > 0 and (now - rec["last_failed"] > self.lockout_seconds):
+            rec = self._get_record(ip)
+            if rec.get("failed_attempts", 0) > 0 and (now - rec.get("last_failed", 0) > self.lockout_seconds):
                 rec["failed_attempts"] = 0
                 rec["locked_until"] = 0.0
 
-            rec["failed_attempts"] += 1
+            rec["failed_attempts"] = rec.get("failed_attempts", 0) + 1
             rec["last_failed"] = now
 
             if rec["failed_attempts"] >= self.max_attempts:
                 rec["locked_until"] = now + self.lockout_seconds
+                self._save_record(ip, rec)
                 return rec["failed_attempts"], 0, True
             else:
                 remaining = self.max_attempts - rec["failed_attempts"]
+                self._save_record(ip, rec)
                 return rec["failed_attempts"], remaining, False
 
     def record_success(self, ip: str):
@@ -114,11 +146,22 @@ class AdminLockoutManager:
         with self.lock:
             if ip in self.records:
                 del self.records[ip]
+            try:
+                from bc_editor_web import database
+                database.clear_ip_lockout(ip)
+            except Exception:
+                pass
 
     def reset(self):
         """重設所有鎖定紀錄 (供測試或重置使用)"""
         with self.lock:
             self.records.clear()
+            try:
+                from bc_editor_web import database
+                if hasattr(database, "supabase_client"):
+                    database.supabase_client.table("ip_lockouts").delete().neq("ip", "__none__").execute()
+            except Exception:
+                pass
 
 admin_lockout = AdminLockoutManager(
     max_attempts=int(os.environ.get("ADMIN_MAX_FAILED_ATTEMPTS", "3")),
@@ -250,7 +293,8 @@ async def global_exception_handler(request: Request, exc: Exception):
         user_msg = "存檔解析失敗 (可能是遊戲版本不符或存檔已損毀)。"
     
     request_id = request.headers.get("X-Request-ID", "not-provided")
-    print(f"[ERROR] request_id={request_id} path={request.url.path} error={err_str}", flush=True)
+    # 僅記錄錯誤類型與路徑，不記錄完整堆疊或敏感細節
+    print(f"[ERROR] request_id={request_id} path={request.url.path} type={type(exc).__name__}", flush=True)
     return JSONResponse(
         status_code=500,
         content={"detail": user_msg, "request_id": request_id},
@@ -470,8 +514,8 @@ async def upload_save(x_session_token: str = Header(...)):
     }
 
 
-@app.post("/save/transplant")
-async def transplant_save(req: TransplantRequest, request: Request):
+@app.post("/save/transplant", dependencies=[Depends(verify_admin_password)])
+async def transplant_save(req: TransplantRequest, request: Request, x_admin_password: Optional[str] = Header(None)):
     """
     移植帳號：把來源帳的進度移植到目標帳（空殼），保留目標帳的 Inquiry Code。
     使用獨立 session 避免干擾已登入的使用者。回傳目標帳上傳後的新引繼碼。

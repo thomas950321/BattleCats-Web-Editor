@@ -1,0 +1,8 @@
+.git
+.gitignore
+*.md
+tests/
+docs/
+.opencode/
+scratch/
+backup_security_fix/

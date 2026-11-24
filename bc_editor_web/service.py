@@ -29,6 +29,9 @@ class BCSFE_Service:
     async def login_and_fetch(self, transfer_code: str, confirmation_code: str, country_code: str, game_version: str):
         self.tutorial_auto_skipped = False
         if transfer_code == "TEST" and confirmation_code == "0000":
+            # 僅在開發/測試環境啟用
+            if os.environ.get("ENABLE_TEST_MODE", "false").lower() != "true":
+                return False, "測試模式已停用。"
             # 優先搜尋專案內的測試數據 (適用於雲端部署)
             test_save_path = core.Path(os.path.join(current_dir, "test_data", "SAVE_DATA"))
             # 退而求其次搜尋本地存檔路徑 (相容本地運行)
@@ -44,9 +47,7 @@ class BCSFE_Service:
                     self.server_handler = None  # 模擬模式不連接伺服器
                     return True, "模擬測試存檔已載入"
                 except Exception as e:
-                    import traceback
-                    error_detail = traceback.format_exc()
-                    print(f"Simulation Load Error: {error_detail}", flush=True)
+                    print(f"Simulation Load Error: {type(e).__name__}", flush=True)
                     return False, f"載入測試存檔失敗 (存檔可能已損毀或版本不相容): {str(e)}"
             else:
                 return False, f"找不到測試用的 SAVE_DATA 檔案 (請確認路徑: {target_path})"
@@ -167,9 +168,7 @@ class BCSFE_Service:
                 talent_orbs_list.sort(key=lambda x: x["name"])
 
         except Exception as e:
-            print(f"Exception in get_talent_orbs_list: {e}", flush=True)
-            import traceback
-            traceback.print_exc()
+            print(f"Exception in get_talent_orbs_list: {type(e).__name__}", flush=True)
         return talent_orbs_list
 
     def get_save_data(self):

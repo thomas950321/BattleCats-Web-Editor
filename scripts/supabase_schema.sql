@@ -97,3 +97,23 @@ $$ LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp;
 -- 限制僅允許 service_role 執行此 RPC，防範公開未授權調用
 REVOKE EXECUTE ON FUNCTION increment_inquiry_daily_usage(TEXT, TEXT) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION increment_inquiry_daily_usage(TEXT, TEXT) TO service_role;
+
+-- 5. IP 鎖定狀態持久化表 (ip_lockouts)
+CREATE TABLE IF NOT EXISTS ip_lockouts (
+    ip TEXT PRIMARY KEY,
+    failed_attempts INTEGER DEFAULT 0,
+    locked_until DOUBLE PRECISION DEFAULT 0,
+    last_failed DOUBLE PRECISION DEFAULT 0
+);
+
+ALTER TABLE ip_lockouts ENABLE ROW LEVEL SECURITY;
+
+DO $$
+BEGIN
+    IF NOT EXISTS (
+        SELECT 1 FROM pg_policies WHERE tablename = 'ip_lockouts' AND policyname = 'service_role_all_ip_lockouts'
+    ) THEN
+        CREATE POLICY service_role_all_ip_lockouts ON ip_lockouts FOR ALL TO service_role USING (true) WITH CHECK (true);
+    END IF;
+END $$;
+

@@ -112,19 +112,49 @@ def test_cf_connecting_ip_and_anti_spoofing():
     from bc_editor_web.main import admin_lockout
     admin_lockout.reset()
 
-    # 1. 驗證 CF-Connecting-IP 優先級 (防止攻擊者隨機 X-Forwarded-For 逃逸)
-    # 連續在同一個 CF-Connecting-IP 失敗 3 次，即使 X-Forwarded-For 隨機變換，依然必須被鎖定
-    client.get("/admin/history", headers={"X-Admin-Password": "bad", "CF-Connecting-IP": "198.51.100.10", "X-Forwarded-For": "1.1.1.1"})
-    client.get("/admin/history", headers={"X-Admin-Password": "bad", "CF-Connecting-IP": "198.51.100.10", "X-Forwarded-For": "2.2.2.2"})
-    r3 = client.get("/admin/history", headers={"X-Admin-Password": "bad", "CF-Connecting-IP": "198.51.100.10", "X-Forwarded-For": "3.3.3.3"})
+    # 1. 透過反向代理傳遞時，X-Forwarded-For 最末端 IP 作為真實連線來源
+    # 連續在同一個代理來源 IP 失敗 3 次觸發鎖定
+    client.get("/admin/history", headers={"X-Admin-Password": "bad", "X-Forwarded-For": "198.51.100.10"})
+    client.get("/admin/history", headers={"X-Admin-Password": "bad", "X-Forwarded-For": "198.51.100.10"})
+    r3 = client.get("/admin/history", headers={"X-Admin-Password": "bad", "X-Forwarded-For": "198.51.100.10"})
     assert r3.status_code == 429
     assert "安全鎖定" in r3.json()["detail"]
 
-    # 另一個 CF-Connecting-IP 訪客不受影響
-    r_other = client.get("/admin/history", headers={"X-Admin-Password": "test_admin_pwd", "CF-Connecting-IP": "198.51.100.20"})
+    # 另一個來源 IP 訪客不受影響
+    r_other = client.get("/admin/history", headers={"X-Admin-Password": "test_admin_pwd", "X-Forwarded-For": "198.51.100.20"})
     assert r_other.status_code == 200
 
     admin_lockout.reset()
+
+def test_direct_connection_anti_spoofing():
+    # 驗證非受信任代理的直接連線，即使惡意注入 CF-Connecting-IP / X-Forwarded-For，也不會被採信
+    from bc_editor_web.main import get_client_ip
+    from unittest.mock import MagicMock
+
+    req = MagicMock()
+    req.client.host = "203.0.113.55"  # 公網直接連線 IP (非內部代理)
+    req.headers = {
+        "cf-connecting-ip": "9.9.9.9",
+        "x-forwarded-for": "8.8.8.8, 1.1.1.1",
+        "true-client-ip": "7.7.7.7"
+    }
+    # 應返回真實 TCP client.host，完全忽略偽造 headers
+    assert get_client_ip(req) == "203.0.113.55"
+
+def test_transplant_requires_admin_auth():
+    # F-4: 未帶管理員認證 Header 應回傳 401
+    res = client.post(
+        "/save/transplant",
+        json={
+            "source_transfer_code": "SRC123456",
+            "source_confirmation_code": "1111",
+            "target_transfer_code": "TGT123456",
+            "target_confirmation_code": "2222",
+            "country_code": "tw",
+            "game_version": "15.5.0"
+        }
+    )
+    assert res.status_code == 401
 
 def test_transplant_rate_limit_and_maintenance(monkeypatch):
     # 測試移植端點在進階功能關閉時能正確拒絕（隔離記憶體，避免寫入正式 Supabase）
@@ -141,6 +171,7 @@ def test_transplant_rate_limit_and_maintenance(monkeypatch):
 
     res = client.post(
         "/save/transplant",
+        headers={"X-Admin-Password": "test_admin_pwd"},
         json={
             "source_transfer_code": "SRC123456",
             "source_confirmation_code": "1111",
@@ -152,3 +183,43 @@ def test_transplant_rate_limit_and_maintenance(monkeypatch):
     )
     assert res.status_code == 403
     assert "進階功能維護中" in res.json()["detail"]
+
+def test_f1_crypto_requires_env_key():
+    from bc_editor_web.crypto import SensitiveDataEncryptor
+    # 沒有 secret_key 且無環境變數時應拋出 RuntimeError
+    old_storage = os.environ.pop("STORAGE_ENCRYPTION_KEY", None)
+    old_secret = os.environ.pop("SECRET_KEY", None)
+    try:
+        with pytest.raises(RuntimeError) as exc_info:
+            SensitiveDataEncryptor()
+        assert "STORAGE_ENCRYPTION_KEY 或 SECRET_KEY 必須設定" in str(exc_info.value)
+    finally:
+        if old_storage:
+            os.environ["STORAGE_ENCRYPTION_KEY"] = old_storage
+        if old_secret:
+            os.environ["SECRET_KEY"] = old_secret
+
+@pytest.mark.asyncio
+async def test_f7_test_mode_toggle(monkeypatch):
+    from bc_editor_web.service import BCSFE_Service
+    svc = BCSFE_Service()
+    
+    # 當 ENABLE_TEST_MODE = false 時，拒絕 TEST/0000 登入
+    monkeypatch.setenv("ENABLE_TEST_MODE", "false")
+    success, msg = await svc.login_and_fetch("TEST", "0000", "tw", "15.5.0")
+    assert success is False
+    assert "測試模式已停用" in msg
+
+def test_f8_input_validation():
+    # 測試無效引繼碼格式被 422 攔截
+    res = client.post(
+        "/login",
+        json={
+            "transfer_code": "INVALID_TOO_LONG",
+            "confirmation_code": "12",
+            "country_code": "invalid_country",
+            "game_version": "15.5.0"
+        }
+    )
+    assert res.status_code == 422
+

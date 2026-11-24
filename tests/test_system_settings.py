@@ -127,7 +127,7 @@ def test_admin_system_settings_workflow():
 
     # 4. 驗證 /login 攔截維護並回傳 503
     login_res = client.post("/login", json={
-        "transfer_code": "test1234",
+        "transfer_code": "test12345",
         "confirmation_code": "5678",
         "country_code": "tw",
         "game_version": "13.0.0"

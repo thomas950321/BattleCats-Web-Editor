@@ -21,8 +21,12 @@ class SensitiveDataEncryptor:
             secret_key
             or os.environ.get("STORAGE_ENCRYPTION_KEY")
             or os.environ.get("SECRET_KEY")
-            or "bcsfe-static-vault-salt-key-2026"
         )
+        if not key_source:
+            raise RuntimeError(
+                "STORAGE_ENCRYPTION_KEY 或 SECRET_KEY 必須設定，"
+                "不可使用硬編碼回退金鑰。"
+            )
         hkdf = HKDF(
             algorithm=hashes.SHA256(),
             length=32,

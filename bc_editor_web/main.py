@@ -8,6 +8,7 @@ from fastapi import FastAPI, HTTPException, Request, Header, Depends, UploadFile
 from fastapi.responses import JSONResponse, FileResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.middleware.gzip import GZipMiddleware
 # pyrefly: ignore [missing-import]
 from bc_editor_web.models import SaveLogin, SavePatchRequest, TransplantRequest, RestoreRequest, CarouselUpdateRequest, NewsUpdateRequest, SystemSettingsUpdateRequest
 # pyrefly: ignore [missing-import]
@@ -220,6 +221,7 @@ if _allowed_origins:
         allow_headers=["Content-Type", "X-Editor-Password", "X-Admin-Password", "X-Session-Token"],
         expose_headers=[],
     )
+app.add_middleware(GZipMiddleware, minimum_size=1000)
 
 @app.middleware("http")
 async def add_security_headers(request: Request, call_next):
@@ -306,6 +308,16 @@ async def startup_event():
     core.core_data.init_data()
     from bc_editor_web import database
     database.init_db()
+    # 預熱首頁常用的 site_configs 快取，避免第一位訪客承擔冷查延遲
+    try:
+        from bc_editor_web.carousel import get_carousel_slides
+        from bc_editor_web.news import get_news_list
+        from bc_editor_web.system_settings import get_system_settings
+        get_carousel_slides(active_only=True)
+        get_news_list(active_only=True)
+        get_system_settings()
+    except Exception as e:
+        print(f"[startup] site_configs cache warmup skipped: {e}", flush=True)
 
 # 定期清理過期 session 與 IP 限制計數器（每 2 分鐘）
 @app.on_event("startup")
@@ -606,7 +618,7 @@ async def delete_record(record_id: int):
 # --- 首頁活動輪播圖 (Carousel) API ---
 
 @app.get("/api/carousel")
-async def get_public_carousel(active_only: bool = True):
+def get_public_carousel(active_only: bool = True):
     from bc_editor_web.carousel import get_carousel_slides
     slides = get_carousel_slides(active_only=active_only)
     return {"status": "success", "slides": slides}
@@ -646,7 +658,7 @@ async def upload_carousel_image(file: UploadFile = File(...)):
 # --- 即時活動消息 (News) API ---
 
 @app.get("/api/news")
-async def get_public_news(active_only: bool = True):
+def get_public_news(active_only: bool = True):
     from bc_editor_web.news import get_news_list
     items = get_news_list(active_only=active_only)
     return {"status": "success", "news": items}
@@ -674,7 +686,7 @@ async def reset_admin_news():
 # --- 系統營運狀態與每日修改次數限制 API ---
 
 @app.get("/api/system/status")
-async def get_public_system_status():
+def get_public_system_status():
     from bc_editor_web.system_settings import get_system_settings
     settings = get_system_settings()
     return {

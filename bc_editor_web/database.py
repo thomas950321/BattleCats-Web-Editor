@@ -1,8 +1,10 @@
+import copy
 import json
 import os
+import threading
 import time
 from datetime import datetime, timezone
-from typing import Any, Optional
+from typing import Any, Dict, Optional, Tuple
 from bc_editor_web.crypto import encryptor
 
 # =============================================================================
@@ -87,16 +89,41 @@ def init_default_configs_if_missing():
 
 # --- 全站設定與快取儲存 (Site Configs: news, carousel, system_settings) ---
 
-def get_site_config(key: str, default: Any = None) -> Any:
+SITE_CONFIG_CACHE_TTL = float(os.environ.get("SITE_CONFIG_CACHE_TTL", "30"))
+_site_config_cache: Dict[str, Tuple[float, Any]] = {}
+_site_config_lock = threading.Lock()
+
+
+def invalidate_site_config_cache(key: Optional[str] = None) -> None:
+    """清除指定或全部 site_configs 記憶體快取。"""
+    with _site_config_lock:
+        if key is None:
+            _site_config_cache.clear()
+        else:
+            _site_config_cache.pop(key, None)
+
+
+def get_site_config(key: str, default: Any = None, *, use_cache: bool = True) -> Any:
     """
     從 Supabase site_configs 資料表讀取指定 key 的配置資料。
+    附帶短效記憶體 TTL 快取（預設 30 秒）以降低跨網延遲；
     僅做唯讀查詢，絕不在此函式中自動寫入或覆蓋資料庫。
     """
+    if use_cache and SITE_CONFIG_CACHE_TTL > 0:
+        now = time.monotonic()
+        with _site_config_lock:
+            cached = _site_config_cache.get(key)
+            if cached is not None and (now - cached[0]) < SITE_CONFIG_CACHE_TTL:
+                return copy.deepcopy(cached[1])
+
     try:
         response = supabase_client.table("site_configs").select("value").eq("key", key).execute()
         if response.data and len(response.data) > 0:
             val = response.data[0].get("value")
             if val is not None:
+                if SITE_CONFIG_CACHE_TTL > 0:
+                    with _site_config_lock:
+                        _site_config_cache[key] = (time.monotonic(), copy.deepcopy(val))
                 return val
         return default
     except Exception as e:
@@ -105,7 +132,7 @@ def get_site_config(key: str, default: Any = None) -> Any:
 
 def set_site_config(key: str, value: Any) -> bool:
     """
-    將指定 key 的配置資料寫入 Supabase site_configs 資料表。
+    將指定 key 的配置資料寫入 Supabase site_configs 資料表，並同步更新記憶體快取。
     """
     now_iso = datetime.now(timezone.utc).isoformat()
     try:
@@ -114,6 +141,9 @@ def set_site_config(key: str, value: Any) -> bool:
             "value": value,
             "updated_at": now_iso
         }).execute()
+        if SITE_CONFIG_CACHE_TTL > 0:
+            with _site_config_lock:
+                _site_config_cache[key] = (time.monotonic(), copy.deepcopy(value))
         return True
     except Exception as e:
         print(f"[DATABASE] Supabase upsert site_config for '{key}' failed: {e}. Trying select/update/insert.", flush=True)
@@ -130,6 +160,9 @@ def set_site_config(key: str, value: Any) -> bool:
                     "value": value,
                     "updated_at": now_iso
                 }).execute()
+            if SITE_CONFIG_CACHE_TTL > 0:
+                with _site_config_lock:
+                    _site_config_cache[key] = (time.monotonic(), copy.deepcopy(value))
             return True
         except Exception as e2:
             print(f"[DATABASE] Supabase fallback set_site_config for '{key}' failed: {e2}", flush=True)

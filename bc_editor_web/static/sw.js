@@ -1,4 +1,4 @@
-const CACHE_NAME = 'bc-editor-cache-v4';
+const CACHE_NAME = 'bc-editor-cache-v5';
 
 const STATIC_ASSETS = [
   '/',
@@ -13,7 +13,7 @@ const STATIC_ASSETS = [
   '/static/icons/icon-512.png',
   '/static/icons/icon-maskable-192.png',
   '/static/icons/icon-maskable-512.png',
-  '/static/images/cat.png',
+  '/static/images/cat.webp',
   '/static/images/deco_btn01.webp',
   '/static/images/icon_language.svg',
   '/static/images/arrow01.svg',
@@ -66,7 +66,31 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // 3. 靜態資源與前端頁面：Network-First，斷網時回退快取 (Offline Fallback)
+  // 3. 圖片與圖示資源：Stale-While-Revalidate（優先秒開快取，背景更新）
+  if (
+    url.pathname.startsWith('/static/images/') ||
+    url.pathname.startsWith('/static/icons/') ||
+    url.pathname === '/static/favicon.ico' ||
+    url.pathname === '/static/apple-touch-icon.png'
+  ) {
+    event.respondWith(
+      caches.open(CACHE_NAME).then(async (cache) => {
+        const cached = await cache.match(request);
+        const networkPromise = fetch(request)
+          .then((networkResponse) => {
+            if (networkResponse && networkResponse.status === 200) {
+              cache.put(request, networkResponse.clone());
+            }
+            return networkResponse;
+          })
+          .catch(() => cached);
+        return cached || networkPromise;
+      })
+    );
+    return;
+  }
+
+  // 4. 其他靜態資源與前端頁面：Network-First，斷網時回退快取 (Offline Fallback)
   event.respondWith(
     fetch(request)
       .then((networkResponse) => {

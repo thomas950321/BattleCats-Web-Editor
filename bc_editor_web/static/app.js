@@ -108,21 +108,30 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     let cachedSystemStatus = null;
-    async function fetchSystemStatus() {
-        try {
-            const res = await fetch('/api/system/status');
-            if (res.ok) {
-                const data = await res.json();
-                cachedSystemStatus = data.system;
-                if (typeof applyFeatureModuleStatus === 'function') {
-                    applyFeatureModuleStatus(cachedSystemStatus);
-                }
-                return cachedSystemStatus;
-            }
-        } catch (e) {
-            console.warn('無法獲取系統狀態:', e);
+    let systemStatusPromise = null;
+    async function fetchSystemStatus(force = false) {
+        if (systemStatusPromise && !force) {
+            return systemStatusPromise;
         }
-        return cachedSystemStatus;
+        systemStatusPromise = (async () => {
+            try {
+                const res = await fetch('/api/system/status');
+                if (res.ok) {
+                    const data = await res.json();
+                    cachedSystemStatus = data.system;
+                    if (typeof applyFeatureModuleStatus === 'function') {
+                        applyFeatureModuleStatus(cachedSystemStatus);
+                    }
+                    return cachedSystemStatus;
+                }
+            } catch (e) {
+                console.warn('無法獲取系統狀態:', e);
+            } finally {
+                systemStatusPromise = null;
+            }
+            return cachedSystemStatus;
+        })();
+        return systemStatusPromise;
     }
     fetchSystemStatus();
 
@@ -2433,23 +2442,29 @@ document.addEventListener('DOMContentLoaded', () => {
         }
     }
 
-    // 「開始修改」按鈕：進入帳號輸入頁面（首頁輪播看板淡出/隱藏）
+    // 「開始修改」按鈕：立即開啟須知彈窗，背景同步檢核最新系統營運狀態（避免阻塞 3~5 秒）
     if (btnStartMod) {
-        btnStartMod.addEventListener('click', async () => {
-            // 先檢核最新系統營運狀態
-            const sys = await fetchSystemStatus();
-            if (sys && sys.status && sys.status !== 'normal') {
-                const msg = sys.maintenance_message || '伺服器維護暫停開放，請稍後再試。';
+        btnStartMod.addEventListener('click', () => {
+            if (cachedSystemStatus && cachedSystemStatus.status && cachedSystemStatus.status !== 'normal') {
+                const msg = cachedSystemStatus.maintenance_message || '伺服器維護暫停開放，請稍後再試。';
                 showSystemAlert('伺服器維護暫停開放', msg, true);
                 return;
             }
 
-            // 彈出使用者須知與免責同意彈窗，使用者須確認同意後方可進入修改
             if (startModDisclaimerModal) {
                 openLegalModal(startModDisclaimerModal);
             } else {
                 proceedToStartMod();
             }
+
+            // 背景刷新最新營運狀態，若後台剛切換為維護中則即時攔截
+            fetchSystemStatus(true).then((sys) => {
+                if (sys && sys.status && sys.status !== 'normal') {
+                    if (startModDisclaimerModal) closeLegalModal(startModDisclaimerModal);
+                    const msg = sys.maintenance_message || '伺服器維護暫停開放，請稍後再試。';
+                    showSystemAlert('伺服器維護暫停開放', msg, true);
+                }
+            });
         });
     }
 
@@ -2462,6 +2477,11 @@ document.addEventListener('DOMContentLoaded', () => {
     if (btnConfirmStartMod) {
         btnConfirmStartMod.addEventListener('click', () => {
             closeLegalModal(startModDisclaimerModal);
+            if (cachedSystemStatus && cachedSystemStatus.status && cachedSystemStatus.status !== 'normal') {
+                const msg = cachedSystemStatus.maintenance_message || '伺服器維護暫停開放，請稍後再試。';
+                showSystemAlert('伺服器維護暫停開放', msg, true);
+                return;
+            }
             proceedToStartMod();
         });
     }

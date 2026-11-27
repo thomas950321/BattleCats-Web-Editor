@@ -7,6 +7,7 @@ def test_supabase_site_configs_and_inquiry(monkeypatch):
     mock_client = MagicMock()
     monkeypatch.setattr(database, "use_supabase", True)
     monkeypatch.setattr(database, "supabase_client", mock_client)
+    monkeypatch.setattr(database, "SITE_CONFIG_CACHE_TTL", 0)
 
     # 1. 測試 get_site_config
     mock_client.table.return_value.select.return_value.eq.return_value.execute.return_value.data = [

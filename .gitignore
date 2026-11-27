@@ -29,3 +29,6 @@ bc_editor_web/static/images/uploads/*
 # Temporary backup
 backup_security_fix/
 
+# Local Azure deployment notes (ignored from git)
+AZURE_DEPLOY.md
+

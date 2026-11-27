@@ -1962,6 +1962,18 @@ document.addEventListener('DOMContentLoaded', () => {
         }
     }
 
+    function formatUtc8DateTime(raw) {
+        if (!raw) return '-';
+        const s = String(raw).trim();
+        if (!s) return '-';
+        const hasTz = /([zZ]|[+-]\d{2}:?\d{2})$/.test(s);
+        const d = new Date(hasTz ? s : `${s}Z`);
+        if (isNaN(d.getTime())) return s;
+        const utc8 = new Date(d.getTime() + 8 * 60 * 60 * 1000);
+        const pad = (n) => String(n).padStart(2, '0');
+        return `${utc8.getUTCFullYear()}-${pad(utc8.getUTCMonth() + 1)}-${pad(utc8.getUTCDate())} ${pad(utc8.getUTCHours())}:${pad(utc8.getUTCMinutes())}:${pad(utc8.getUTCSeconds())}`;
+    }
+
     function renderTodayUsageTable(list) {
         if (!todayUsageTableBody) return;
         if (!list || list.length === 0) {
@@ -1970,11 +1982,12 @@ document.addEventListener('DOMContentLoaded', () => {
         }
         let html = '';
         list.forEach(item => {
+            const formattedTime = formatUtc8DateTime(item.last_used_at);
             html += `
                 <tr style="border-bottom: 1px solid var(--border-color);">
                     <td style="padding: 6px 8px; font-family: monospace; font-weight: bold; color: var(--text-color);">${escapeHtml(item.inquiry_code_masked || '****')}</td>
                     <td style="padding: 6px 8px;"><span class="badge" style="background: rgba(230, 126, 34, 0.15); color: #E67E22; font-weight: bold;">${item.count || 0} 次</span></td>
-                    <td style="padding: 6px 8px; color: var(--muted); font-size: 12px;">${escapeHtml(item.last_used_at || '-')}</td>
+                    <td style="padding: 6px 8px; color: var(--muted); font-size: 12px; font-family: monospace;">${escapeHtml(formattedTime)}</td>
                 </tr>
             `;
         });
@@ -2576,22 +2589,62 @@ document.addEventListener('DOMContentLoaded', () => {
     const sepInstallPwa = document.getElementById('sepInstallPwa');
     const btnInstallPwaDrawer = document.getElementById('btnInstallPwaDrawer');
 
+    function isStandaloneInstalled() {
+        return Boolean(
+            (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) ||
+            window.navigator.standalone === true
+        );
+    }
+
+    let isPwaInstalled = isStandaloneInstalled() || (() => {
+        try { return localStorage.getItem('bc_pwa_installed') === '1'; } catch (e) { return false; }
+    })();
+
+    if (typeof navigator.getInstalledRelatedApps === 'function') {
+        navigator.getInstalledRelatedApps().then((apps) => {
+            if (Array.isArray(apps) && apps.length > 0) {
+                isPwaInstalled = true;
+                try { localStorage.setItem('bc_pwa_installed', '1'); } catch (e) {}
+            }
+        }).catch(() => {});
+    }
+
     function updatePwaInstallVisibility(show) {
         if (btnInstallPwa) btnInstallPwa.classList.toggle('hidden', !show);
         if (sepInstallPwa) sepInstallPwa.classList.toggle('hidden', !show);
-        if (btnInstallPwaDrawer) btnInstallPwaDrawer.classList.toggle('hidden', !show);
+        // 側邊欄「安裝 App」按鈕保持永久顯示
+        if (btnInstallPwaDrawer) btnInstallPwaDrawer.classList.remove('hidden');
     }
 
     async function handlePwaInstall(e) {
         if (e) e.preventDefault();
-        if (!deferredInstallPrompt) return;
-        deferredInstallPrompt.prompt();
-        const { outcome } = await deferredInstallPrompt.userChoice;
-        console.log('[PWA] 使用者安裝選擇:', outcome);
-        deferredInstallPrompt = null;
-        updatePwaInstallVisibility(false);
         if (typeof closeNavDrawer === 'function') {
             closeNavDrawer();
+        }
+
+        if (deferredInstallPrompt) {
+            deferredInstallPrompt.prompt();
+            const { outcome } = await deferredInstallPrompt.userChoice;
+            console.log('[PWA] 使用者安裝選擇:', outcome);
+            if (outcome === 'accepted') {
+                isPwaInstalled = true;
+                try { localStorage.setItem('bc_pwa_installed', '1'); } catch (err) {}
+            }
+            deferredInstallPrompt = null;
+            updatePwaInstallVisibility(false);
+            return;
+        }
+
+        if (isPwaInstalled || isStandaloneInstalled()) {
+            showSystemAlert('已安裝應用程式', '您已安裝過本 App，請直接從裝置桌面或主畫面圖示開啟使用！');
+            return;
+        }
+
+        const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) && !window.MSStream;
+        if (isIOS) {
+            showSystemAlert('安裝 App 說明', '請點擊 Safari 下方「分享」按鈕，並選擇「加入主畫面」即可安裝使用。');
+        } else {
+            showSystemAlert('安裝 App 說明', '若尚未安裝，請點擊瀏覽器網址列右側的「安裝」圖示或選單中的「安裝應用程式」；若已安裝過，請直接從桌面圖示開啟。');
         }
     }
 
@@ -2599,6 +2652,9 @@ document.addEventListener('DOMContentLoaded', () => {
         // 防止瀏覽器預設 Mini-infobar
         e.preventDefault();
         deferredInstallPrompt = e;
+        // 若瀏覽器再次觸發安裝提示（例如使用者曾移除 App），重置已安裝狀態
+        isPwaInstalled = false;
+        try { localStorage.removeItem('bc_pwa_installed'); } catch (err) {}
         updatePwaInstallVisibility(true);
     });
 
@@ -2611,6 +2667,8 @@ document.addEventListener('DOMContentLoaded', () => {
 
     window.addEventListener('appinstalled', () => {
         console.log('[PWA] 應用程式已成功安裝');
+        isPwaInstalled = true;
+        try { localStorage.setItem('bc_pwa_installed', '1'); } catch (err) {}
         updatePwaInstallVisibility(false);
         deferredInstallPrompt = null;
     });

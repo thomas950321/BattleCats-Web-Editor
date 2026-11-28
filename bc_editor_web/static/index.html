@@ -58,7 +58,7 @@
   <meta name="apple-mobile-web-app-title" content="貓咪修改器">
   <link rel="icon" type="image/x-icon" href="/static/favicon.ico">
   <link rel="apple-touch-icon" href="/static/apple-touch-icon.png">
-  <link rel="stylesheet" href="/static/style.css">
+  <link rel="stylesheet" href="/static/style.css?v=1.1">
   <style>
 /* 貓咪大戰爭風格視覺系統 (Battle Cats Portal Style) */
 :root {
@@ -2338,6 +2338,26 @@ header h1 {
             </div>
           </div>
 
+          <!-- 進站公告彈窗設定卡片 -->
+          <div class="card" style="margin-bottom: 16px; background: rgba(0, 0, 0, 0.15); border: 1px solid var(--border-color); padding: 16px;">
+            <h3 style="margin-top: 0; margin-bottom: 12px; font-size: 16px;">進站公告彈窗（開啟網頁即顯示）</h3>
+            <div style="display: flex; flex-direction: column; gap: 12px;">
+              <label style="display: flex; align-items: center; gap: 8px; cursor: pointer; font-weight: 500;">
+                <input type="checkbox" id="adminWelcomePopupEnabled" style="width: 18px; height: 18px;">
+                <span>啟用進站公告彈窗</span>
+              </label>
+              <div>
+                <label for="adminWelcomePopupTitle" style="font-size: 13px; color: var(--muted); display: block; margin-bottom: 6px;">彈窗標題：</label>
+                <input type="text" id="adminWelcomePopupTitle" value="公告通知" placeholder="公告通知" style="width: 100%; box-sizing: border-box;">
+              </div>
+              <div>
+                <label for="adminWelcomePopupMessage" style="font-size: 13px; color: var(--muted); display: block; margin-bottom: 6px;">彈窗文字內容（支援換行）：</label>
+                <textarea id="adminWelcomePopupMessage" rows="4" style="width: 100%; box-sizing: border-box; resize: vertical;" placeholder="輸入要在使用者一進入網站時跳出的文字內容..."></textarea>
+              </div>
+              <small style="color: var(--muted);">勾選啟用並填寫內容、按下上方「儲存系統設定」後立即生效；關閉或清空內容則不會跳出。</small>
+            </div>
+          </div>
+
           <!-- 修改功能模組開放控制卡片 -->
           <div class="card" style="margin-bottom: 16px; background: rgba(0, 0, 0, 0.15); border: 1px solid var(--border-color); padding: 16px;">
             <h3 style="margin-top: 0; margin-bottom: 12px; font-size: 16px;">修改功能模組開放控制</h3>
@@ -2592,6 +2612,24 @@ header h1 {
       </div>
     </div>
 
+    <!-- 進站公告彈窗 (Welcome Popup Modal) -->
+    <div id="welcomePopupModal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="welcomePopupTitle">
+      <div class="modal-content legal-modal-content" style="max-width: 500px;">
+        <div class="legal-modal-header">
+          <div class="hero-top-indicator" aria-hidden="true" style="margin-bottom: 6px;"></div>
+          <h2 id="welcomePopupTitle" class="legal-modal-title">公告通知</h2>
+        </div>
+        <div class="legal-modal-body">
+          <div class="legal-notice-box" style="background-color: #FFFDF8; border: 2px solid #EFE8DC;">
+            <p id="welcomePopupMessage" class="legal-item-text" style="white-space: pre-line; margin: 0; font-size: 14.5px; line-height: 1.7; color: #222222;"></p>
+          </div>
+        </div>
+        <div class="legal-modal-footer">
+          <button type="button" id="btnCloseWelcomePopup" class="btn-primary" style="margin: 0; min-width: 140px;">我知道了</button>
+        </div>
+      </div>
+    </div>
+
     <!-- 免責聲明彈窗 (Disclaimer Modal) -->
     <div id="disclaimerModal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="disclaimerModalTitle">
       <div class="modal-content legal-modal-content">
@@ -2699,8 +2737,8 @@ header h1 {
     <div id="notification" class="notification hidden"></div>
   </div>
 
-  <script src="/static/i18n.js?v=1.1"></script>
-  <script src="/static/app.js?v=2.9"></script>
+  <script src="/static/i18n.js?v=1.2"></script>
+  <script src="/static/app.js?v=3.0"></script>
 </body>
 
 </html>

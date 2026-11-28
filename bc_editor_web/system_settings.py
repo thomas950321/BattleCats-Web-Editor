@@ -19,7 +19,10 @@ DEFAULT_SYSTEM_SETTINGS: Dict[str, Any] = {
     "enable_item_mod": True,
     "enable_advanced_mod": True,
     "item_mod_disabled_message": "道具修改功能維護中，暫停開放。",
-    "advanced_mod_disabled_message": "進階功能維護中，暫停開放。"
+    "advanced_mod_disabled_message": "進階功能維護中，暫停開放。",
+    "welcome_popup_enabled": False,
+    "welcome_popup_title": "公告通知",
+    "welcome_popup_message": "",
 }
 
 # 統一以台灣/台北時區 (UTC+8) 作為「今日」的日切基準
@@ -61,6 +64,9 @@ def save_system_settings(settings: Dict[str, Any]) -> Dict[str, Any]:
         "enable_advanced_mod": bool(settings.get("enable_advanced_mod", True)),
         "item_mod_disabled_message": str(settings.get("item_mod_disabled_message") or DEFAULT_SYSTEM_SETTINGS["item_mod_disabled_message"]).strip(),
         "advanced_mod_disabled_message": str(settings.get("advanced_mod_disabled_message") or DEFAULT_SYSTEM_SETTINGS["advanced_mod_disabled_message"]).strip(),
+        "welcome_popup_enabled": bool(settings.get("welcome_popup_enabled", False)),
+        "welcome_popup_title": str(settings.get("welcome_popup_title") or DEFAULT_SYSTEM_SETTINGS["welcome_popup_title"]).strip(),
+        "welcome_popup_message": str(settings.get("welcome_popup_message") or "").strip(),
     }
     if clean["status"] not in ("normal", "maintenance", "closed"):
         clean["status"] = "normal"

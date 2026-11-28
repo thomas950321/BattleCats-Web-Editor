@@ -699,7 +699,10 @@ def get_public_system_status():
             "enable_item_mod": settings.get("enable_item_mod", True),
             "enable_advanced_mod": settings.get("enable_advanced_mod", True),
             "item_mod_disabled_message": settings.get("item_mod_disabled_message", "道具修改功能維護中，暫停開放。"),
-            "advanced_mod_disabled_message": settings.get("advanced_mod_disabled_message", "進階功能維護中，暫停開放。")
+            "advanced_mod_disabled_message": settings.get("advanced_mod_disabled_message", "進階功能維護中，暫停開放。"),
+            "welcome_popup_enabled": settings.get("welcome_popup_enabled", False),
+            "welcome_popup_title": settings.get("welcome_popup_title", "公告通知"),
+            "welcome_popup_message": settings.get("welcome_popup_message", ""),
         }
     }
 

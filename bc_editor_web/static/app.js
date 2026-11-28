@@ -109,6 +109,38 @@ document.addEventListener('DOMContentLoaded', () => {
 
     let cachedSystemStatus = null;
     let systemStatusPromise = null;
+    let welcomePopupShown = false;
+
+    function maybeShowWelcomePopup(system) {
+        if (welcomePopupShown || !system) return;
+        const msg = (system.welcome_popup_message || '').trim();
+        if (!system.welcome_popup_enabled || !msg) return;
+        const modal = document.getElementById('welcomePopupModal');
+        const titleEl = document.getElementById('welcomePopupTitle');
+        const msgEl = document.getElementById('welcomePopupMessage');
+        if (!modal || !msgEl) return;
+        if (titleEl) {
+            titleEl.textContent = (system.welcome_popup_title || '').trim() || '公告通知';
+        }
+        msgEl.textContent = msg;
+        modal.classList.remove('hidden');
+        welcomePopupShown = true;
+    }
+
+    (function initWelcomePopupEvents() {
+        const modal = document.getElementById('welcomePopupModal');
+        const btnClose = document.getElementById('btnCloseWelcomePopup');
+        if (!modal) return;
+        const closeFn = () => modal.classList.add('hidden');
+        if (btnClose) btnClose.addEventListener('click', closeFn);
+        modal.addEventListener('click', (e) => {
+            if (e.target === modal) closeFn();
+        });
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape' && !modal.classList.contains('hidden')) closeFn();
+        });
+    })();
+
     async function fetchSystemStatus(force = false) {
         if (systemStatusPromise && !force) {
             return systemStatusPromise;
@@ -122,6 +154,7 @@ document.addEventListener('DOMContentLoaded', () => {
                     if (typeof applyFeatureModuleStatus === 'function') {
                         applyFeatureModuleStatus(cachedSystemStatus);
                     }
+                    maybeShowWelcomePopup(cachedSystemStatus);
                     return cachedSystemStatus;
                 }
             } catch (e) {
@@ -1882,6 +1915,9 @@ document.addEventListener('DOMContentLoaded', () => {
     const adminEnableAdvancedMod = document.getElementById('adminEnableAdvancedMod');
     const adminItemModDisabledMsg = document.getElementById('adminItemModDisabledMsg');
     const adminAdvancedModDisabledMsg = document.getElementById('adminAdvancedModDisabledMsg');
+    const adminWelcomePopupEnabled = document.getElementById('adminWelcomePopupEnabled');
+    const adminWelcomePopupTitle = document.getElementById('adminWelcomePopupTitle');
+    const adminWelcomePopupMessage = document.getElementById('adminWelcomePopupMessage');
     const btnSaveSystemSettings = document.getElementById('btnSaveSystemSettings');
     const btnResetDailyLimits = document.getElementById('btnResetDailyLimits');
     const btnRefreshDailyUsage = document.getElementById('btnRefreshDailyUsage');
@@ -1951,6 +1987,15 @@ document.addEventListener('DOMContentLoaded', () => {
             if (adminAdvancedModDisabledMsg) {
                 adminAdvancedModDisabledMsg.value = s.advanced_mod_disabled_message || '進階功能維護中，暫停開放。';
             }
+            if (adminWelcomePopupEnabled) {
+                adminWelcomePopupEnabled.checked = Boolean(s.welcome_popup_enabled);
+            }
+            if (adminWelcomePopupTitle) {
+                adminWelcomePopupTitle.value = s.welcome_popup_title || '公告通知';
+            }
+            if (adminWelcomePopupMessage) {
+                adminWelcomePopupMessage.value = s.welcome_popup_message || '';
+            }
 
             renderTodayUsageTable(data.today_usage || []);
         } catch (err) {
@@ -2010,7 +2055,10 @@ document.addEventListener('DOMContentLoaded', () => {
                     enable_item_mod: adminEnableItemMod ? adminEnableItemMod.checked : true,
                     enable_advanced_mod: adminEnableAdvancedMod ? adminEnableAdvancedMod.checked : true,
                     item_mod_disabled_message: adminItemModDisabledMsg ? adminItemModDisabledMsg.value.trim() : '',
-                    advanced_mod_disabled_message: adminAdvancedModDisabledMsg ? adminAdvancedModDisabledMsg.value.trim() : ''
+                    advanced_mod_disabled_message: adminAdvancedModDisabledMsg ? adminAdvancedModDisabledMsg.value.trim() : '',
+                    welcome_popup_enabled: adminWelcomePopupEnabled ? adminWelcomePopupEnabled.checked : false,
+                    welcome_popup_title: adminWelcomePopupTitle ? adminWelcomePopupTitle.value.trim() : '公告通知',
+                    welcome_popup_message: adminWelcomePopupMessage ? adminWelcomePopupMessage.value.trim() : ''
                 };
                 const res = await fetch('/admin/system/settings', {
                     method: 'POST',

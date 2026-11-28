@@ -223,3 +223,6 @@ class SystemSettingsUpdateRequest(BaseModel):
     enable_advanced_mod: Optional[bool] = True
     item_mod_disabled_message: Optional[str] = None
     advanced_mod_disabled_message: Optional[str] = None
+    welcome_popup_enabled: Optional[bool] = False
+    welcome_popup_title: Optional[str] = None
+    welcome_popup_message: Optional[str] = None

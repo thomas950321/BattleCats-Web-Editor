@@ -510,33 +510,40 @@ button:active {
 }
 
 .icon-check {
-    display: inline-block;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
     width: 44px;
     height: 44px;
     background: var(--cat-green);
     color: white;
     border-radius: 50%;
     border: 2.5px solid var(--ink-black);
-    line-height: 42px;
-    font-size: 1.5rem;
+    box-shadow: var(--shadow-chunky-sm);
+    font-size: 1.35rem;
     font-weight: 900;
     margin-bottom: 10px;
 }
 
 .warning-text {
+    background: #FFF5F5;
+    border: 2px solid #F5B7B1;
+    border-radius: var(--radius-sm);
+    padding: 10px 14px;
     color: var(--cat-red);
-    font-size: 0.85rem;
+    font-size: 0.88rem;
     text-align: center;
-    margin-bottom: 24px;
+    margin: 0 0 20px 0;
     font-weight: 800;
+    line-height: 1.5;
 }
 
 .result-box {
     background: #FFFDF0;
     border: 2.5px solid var(--ink-black);
-    padding: 22px;
+    padding: 18px;
     border-radius: var(--radius-md);
-    margin-bottom: 24px;
+    margin-bottom: 20px;
     box-shadow: var(--shadow-chunky-sm);
 }
 
@@ -548,34 +555,46 @@ button:active {
     margin-bottom: 0;
 }
 
+.result-item label {
+    display: block;
+    font-size: 0.88rem;
+    font-weight: 800;
+    color: #333333;
+    margin-bottom: 6px;
+}
+
 .code-copy {
     display: flex;
     justify-content: space-between;
     align-items: center;
+    gap: 10px;
     background: white;
     border: 2px solid var(--ink-black);
-    padding: 10px 16px;
+    padding: 10px 14px;
     border-radius: var(--radius-sm);
-    margin-top: 6px;
 }
 
 .code-text {
     font-family: monospace;
-    font-size: 1.25rem;
+    font-size: 1.2rem;
     font-weight: 900;
     color: var(--cat-red);
     letter-spacing: 1.5px;
+    word-break: break-all;
 }
 
 .btn-copy {
-    background: #FFFFFF;
-    border: 1.5px solid var(--ink-black);
-    padding: 6px 14px;
+    background: #FFF9E6;
+    border: 2px solid var(--ink-black);
+    padding: 6px 16px;
     font-size: 0.85rem;
     border-radius: var(--radius-pill);
     color: var(--ink-black);
     font-weight: 800;
-    box-shadow: var(--shadow-chunky-sm);
+    box-shadow: 0 2px 0 var(--ink-black);
+    cursor: pointer;
+    flex-shrink: 0;
+    white-space: nowrap;
 }
 
 .btn-copy:hover {
@@ -978,20 +997,19 @@ header h1 {
     }
 
     .code-copy {
-        flex-direction: column;
-        gap: 10px;
-        align-items: stretch;
-        text-align: center;
+        padding: 9px 12px;
+        gap: 8px;
     }
 
     .code-text {
-        font-size: 1.1rem;
+        font-size: 1.05rem;
+        letter-spacing: 1px;
         word-break: break-all;
     }
 
     .btn-copy {
-        width: 100%;
-        padding: 8px;
+        padding: 5px 13px;
+        font-size: 0.82rem;
     }
 }
 

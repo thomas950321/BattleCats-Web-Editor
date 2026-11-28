@@ -567,37 +567,51 @@ button:active {
 /* 結果面板樣式 */
 .success-header {
     text-align: center;
-    margin-bottom: 20px;
+    margin-bottom: 14px;
+}
+
+.success-header h2 {
+    margin: 0;
+    font-size: 1.45rem;
+    font-weight: 900;
+    color: var(--ink-black);
 }
 
 .icon-check {
-    display: inline-block;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
     width: 44px;
     height: 44px;
     background: var(--cat-green);
     color: white;
     border-radius: 50%;
     border: 2.5px solid var(--ink-black);
-    line-height: 42px;
-    font-size: 1.5rem;
+    box-shadow: var(--shadow-chunky-sm);
+    font-size: 1.35rem;
     font-weight: 900;
     margin-bottom: 10px;
 }
 
 .warning-text {
+    background: #FFF5F5;
+    border: 2px solid #F5B7B1;
+    border-radius: var(--radius-sm);
+    padding: 10px 14px;
     color: var(--cat-red);
-    font-size: 0.85rem;
+    font-size: 0.88rem;
     text-align: center;
-    margin-bottom: 24px;
+    margin: 0 0 20px 0;
     font-weight: 800;
+    line-height: 1.5;
 }
 
 .result-box {
     background: #FFFDF0;
     border: 2.5px solid var(--ink-black);
-    padding: 22px;
+    padding: 18px;
     border-radius: var(--radius-md);
-    margin-bottom: 24px;
+    margin-bottom: 20px;
     box-shadow: var(--shadow-chunky-sm);
 }
 
@@ -609,34 +623,82 @@ button:active {
     margin-bottom: 0;
 }
 
+.result-item label {
+    display: block;
+    font-size: 0.88rem;
+    font-weight: 800;
+    color: #333333;
+    margin-bottom: 6px;
+}
+
 .code-copy {
     display: flex;
     justify-content: space-between;
     align-items: center;
+    gap: 10px;
     background: white;
     border: 2px solid var(--ink-black);
-    padding: 10px 16px;
+    padding: 10px 14px;
     border-radius: var(--radius-sm);
-    margin-top: 6px;
 }
 
 .code-text {
     font-family: monospace;
-    font-size: 1.25rem;
+    font-size: 1.2rem;
     font-weight: 900;
     color: var(--cat-red);
     letter-spacing: 1.5px;
+    word-break: break-all;
 }
 
 .btn-copy {
-    background: #FFFFFF;
-    border: 1.5px solid var(--ink-black);
-    padding: 6px 14px;
+    background: #FFF9E6;
+    border: 2px solid var(--ink-black);
+    padding: 6px 16px;
     font-size: 0.85rem;
     border-radius: var(--radius-pill);
     color: var(--ink-black);
     font-weight: 800;
-    box-shadow: var(--shadow-chunky-sm);
+    box-shadow: 0 2px 0 var(--ink-black);
+    cursor: pointer;
+    flex-shrink: 0;
+    white-space: nowrap;
+    transition: transform 0.1s ease, box-shadow 0.1s ease, background 0.15s ease;
+}
+
+.btn-copy:hover {
+    background: var(--cat-gold);
+    transform: translateY(1px);
+    box-shadow: 0 1px 0 var(--ink-black);
+}
+
+.res-kofi-bar {
+    margin-top: 16px;
+    text-align: center;
+}
+
+.res-kofi-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 7px 14px;
+    border-radius: var(--radius-pill);
+    background: #FFF9F5;
+    border: 1.5px dashed #E95A24;
+    color: #222222;
+    font-size: 0.84rem;
+    font-weight: 700;
+    text-decoration: none;
+    transition: background 0.15s ease;
+}
+
+.res-kofi-link:hover {
+    background: #FFF0E5;
+}
+
+.res-kofi-link svg {
+    color: #E95A24;
+    flex-shrink: 0;
 }
 
 .btn-copy:hover {
@@ -772,6 +834,48 @@ button:active {
     color: #E95A24;
     font-size: 10px;
     transition: transform 0.2s ease;
+}
+
+.header-top-actions {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.header-kofi-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    background: #FFFFFF;
+    border: 2px solid #E95A24;
+    border-radius: var(--radius-pill);
+    padding: 6px 12px;
+    font-size: 13px;
+    font-weight: 800;
+    color: #222222;
+    text-decoration: none;
+    box-shadow: 0 2px 0 #E95A24;
+    transition: all 0.15s ease;
+    white-space: nowrap;
+}
+
+.header-kofi-btn svg {
+    color: #E95A24;
+    flex-shrink: 0;
+}
+
+.header-kofi-btn:hover {
+    background: #FFF9F5;
+    box-shadow: 0 1px 0 #E95A24;
+    transform: translateY(1px);
+}
+
+@media (max-width: 600px) {
+    .header-kofi-btn {
+        padding: 5px 10px;
+        font-size: 12px;
+        gap: 4px;
+    }
 }
 
 .lang-dropdown-wrap.open .lang-arrow {
@@ -1039,20 +1143,19 @@ header h1 {
     }
 
     .code-copy {
-        flex-direction: column;
-        gap: 10px;
-        align-items: stretch;
-        text-align: center;
+        padding: 9px 12px;
+        gap: 8px;
     }
 
     .code-text {
-        font-size: 1.1rem;
+        font-size: 1.05rem;
+        letter-spacing: 1px;
         word-break: break-all;
     }
 
     .btn-copy {
-        width: 100%;
-        padding: 8px;
+        padding: 5px 13px;
+        font-size: 0.82rem;
     }
 }
 
@@ -1543,7 +1646,19 @@ header h1 {
           <span class="hamburger-line"></span>
         </button>
 
-        <div class="lang-dropdown-wrap" id="langDropdownWrap">
+        <div class="header-top-actions">
+          <a href="https://ko-fi.com/thomas950321" target="_blank" rel="noopener noreferrer" class="header-kofi-btn" title="Ko-fi">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M18 8h1a4 4 0 0 1 0 8h-1"></path>
+              <path d="M2 8h16v9a4 4 0 0 1-4 4H6a4 4 0 0 1-4-4V8z"></path>
+              <line x1="6" y1="1" x2="6" y2="4"></line>
+              <line x1="10" y1="1" x2="10" y2="4"></line>
+              <line x1="14" y1="1" x2="14" y2="4"></line>
+            </svg>
+            <span data-i18n="header_kofi">贊助</span>
+          </a>
+
+          <div class="lang-dropdown-wrap" id="langDropdownWrap">
           <button id="langToggleBtn" type="button" class="lang-toggle-btn" aria-expanded="false">
             <img src="/static/images/icon_language.svg" alt="" width="18" height="18">
             <span id="currentLangLabel">languages</span>
@@ -1567,6 +1682,7 @@ header h1 {
               <span class="lang-code-tag">KR</span>
             </li>
           </ul>
+          </div>
         </div>
       </div>
       <div class="header-logo-wrap">
@@ -1957,7 +2073,9 @@ header h1 {
 
       <!-- 上傳結果面板 -->
       <section id="result-panel" class="card hidden">
+        <div class="hero-top-indicator" aria-hidden="true" style="margin-bottom: 14px; background-color: var(--cat-green);"></div>
         <div class="success-header">
+          <div class="icon-check" aria-hidden="true">✓</div>
           <h2 id="resultTitle" data-i18n="res_title">存檔上傳成功！</h2>
         </div>
         <p class="warning-text" id="resultWarning"><span data-i18n="res_warning">請務必記下並妥善保存下列資訊，原有的轉移號碼已失效。</span></p>
@@ -2006,6 +2124,18 @@ header h1 {
 
         <div class="action-footer">
           <button id="btnRestart" class="btn-primary" data-i18n="btn_restart">返回登入頁面</button>
+        </div>
+        <div class="res-kofi-bar">
+          <a href="https://ko-fi.com/thomas950321" target="_blank" rel="noopener noreferrer" class="res-kofi-link">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M18 8h1a4 4 0 0 1 0 8h-1"></path>
+              <path d="M2 8h16v9a4 4 0 0 1-4 4H6a4 4 0 0 1-4-4V8z"></path>
+              <line x1="6" y1="1" x2="6" y2="4"></line>
+              <line x1="10" y1="1" x2="10" y2="4"></line>
+              <line x1="14" y1="1" x2="14" y2="4"></line>
+            </svg>
+            <span data-i18n="res_kofi_hint">修改順利嗎？歡迎贊助支持伺服器運作</span>
+          </a>
         </div>
       </section>
 
@@ -2385,6 +2515,24 @@ header h1 {
               </svg>
             </span>
             <span class="nav-drawer-text">安全與上限</span>
+          </div>
+          <span class="nav-drawer-arrow">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round">
+              <polyline points="9 18 15 12 9 6"></polyline>
+            </svg>
+          </span>
+        </a>
+        <a href="https://ko-fi.com/thomas950321" target="_blank" rel="noopener noreferrer" class="nav-drawer-link">
+          <div class="nav-drawer-link-left">
+            <span class="nav-drawer-paw">
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor">
+                <circle cx="12" cy="14.8" r="5.6"/>
+                <circle cx="5.8" cy="8.2" r="2.4"/>
+                <circle cx="12" cy="5.2" r="2.7"/>
+                <circle cx="18.2" cy="8.2" r="2.4"/>
+              </svg>
+            </span>
+            <span class="nav-drawer-text" data-i18n="nav_kofi">贊助開發</span>
           </div>
           <span class="nav-drawer-arrow">
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round">

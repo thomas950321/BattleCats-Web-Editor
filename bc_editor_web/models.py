@@ -226,3 +226,4 @@ class SystemSettingsUpdateRequest(BaseModel):
     welcome_popup_enabled: Optional[bool] = False
     welcome_popup_title: Optional[str] = None
     welcome_popup_message: Optional[str] = None
+    item_limits: Optional[Dict[str, int]] = None

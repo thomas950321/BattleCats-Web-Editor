@@ -703,6 +703,7 @@ def get_public_system_status():
             "welcome_popup_enabled": settings.get("welcome_popup_enabled", False),
             "welcome_popup_title": settings.get("welcome_popup_title", "公告通知"),
             "welcome_popup_message": settings.get("welcome_popup_message", ""),
+            "item_limits": settings.get("item_limits", {}),
         }
     }
 

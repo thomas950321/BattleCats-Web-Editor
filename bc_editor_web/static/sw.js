@@ -1,4 +1,4 @@
-const CACHE_NAME = 'bc-editor-cache-v6';
+const CACHE_NAME = 'bc-editor-cache-v7';
 
 const STATIC_ASSETS = [
   '/',

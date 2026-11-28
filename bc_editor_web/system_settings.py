@@ -10,6 +10,24 @@ from bc_editor_web import database
 # - 讀取時絕不自動覆蓋或寫入資料庫，防止網路瞬斷導致營運設定被洗掉
 # =============================================================================
 
+DEFAULT_ITEM_LIMITS: Dict[str, int] = {
+    "catfood": 45000,
+    "xp": 99999999,
+    "np": 9999,
+    "leadership": 999,
+    "normal_tickets": 999,
+    "rare_tickets": 299,
+    "platinum_tickets": 9,
+    "platinum_shards": 99,
+    "legend_tickets": 4,
+    "battle_items": 9999,
+    "catamins": 9999,
+    "catseyes": 9999,
+    "catfruit": 998,
+    "base_materials": 9999,
+    "talent_orbs": 998,
+}
+
 DEFAULT_SYSTEM_SETTINGS: Dict[str, Any] = {
     "status": "normal",  # "normal" | "maintenance" | "closed"
     "maintenance_message": "伺服器維護中，修改器暫停開放，請稍後再試。",
@@ -23,7 +41,22 @@ DEFAULT_SYSTEM_SETTINGS: Dict[str, Any] = {
     "welcome_popup_enabled": False,
     "welcome_popup_title": "公告通知",
     "welcome_popup_message": "",
+    "item_limits": dict(DEFAULT_ITEM_LIMITS),
 }
+
+
+def _sanitize_item_limits(raw_limits: Any) -> Dict[str, int]:
+    """清理並補齊一般道具數量上限設定，確保皆為非負整數。"""
+    clean_limits = dict(DEFAULT_ITEM_LIMITS)
+    if not isinstance(raw_limits, dict):
+        return clean_limits
+    for key, default_val in DEFAULT_ITEM_LIMITS.items():
+        if key in raw_limits and raw_limits[key] is not None:
+            try:
+                clean_limits[key] = max(0, int(raw_limits[key]))
+            except (ValueError, TypeError):
+                clean_limits[key] = default_val
+    return clean_limits
 
 # 統一以台灣/台北時區 (UTC+8) 作為「今日」的日切基準
 TZ_TW = timezone(timedelta(hours=8))
@@ -47,6 +80,7 @@ def get_system_settings() -> Dict[str, Any]:
     merged = dict(DEFAULT_SYSTEM_SETTINGS)
     if isinstance(data, dict):
         merged.update(data)
+    merged["item_limits"] = _sanitize_item_limits(merged.get("item_limits"))
     return merged
 
 
@@ -54,6 +88,10 @@ def save_system_settings(settings: Dict[str, Any]) -> Dict[str, Any]:
     """
     將系統營運設定寫入 Supabase site_configs 資料表。
     """
+    raw_item_limits = settings.get("item_limits")
+    if raw_item_limits is None:
+        raw_item_limits = get_system_settings().get("item_limits")
+
     clean: Dict[str, Any] = {
         "status": str(settings.get("status") or "normal").strip().lower(),
         "maintenance_message": str(settings.get("maintenance_message") or DEFAULT_SYSTEM_SETTINGS["maintenance_message"]).strip(),
@@ -67,6 +105,7 @@ def save_system_settings(settings: Dict[str, Any]) -> Dict[str, Any]:
         "welcome_popup_enabled": bool(settings.get("welcome_popup_enabled", False)),
         "welcome_popup_title": str(settings.get("welcome_popup_title") or DEFAULT_SYSTEM_SETTINGS["welcome_popup_title"]).strip(),
         "welcome_popup_message": str(settings.get("welcome_popup_message") or "").strip(),
+        "item_limits": _sanitize_item_limits(raw_item_limits),
     }
     if clean["status"] not in ("normal", "maintenance", "closed"):
         clean["status"] = "normal"

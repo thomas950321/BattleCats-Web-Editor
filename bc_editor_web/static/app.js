@@ -267,8 +267,89 @@ document.addEventListener('DOMContentLoaded', () => {
         });
     });
 
+    const DEFAULT_ITEM_LIMITS = {
+        catfood: 45000,
+        xp: 99999999,
+        np: 9999,
+        leadership: 999,
+        normal_tickets: 999,
+        rare_tickets: 299,
+        platinum_tickets: 9,
+        platinum_shards: 99,
+        legend_tickets: 4,
+        battle_items: 9999,
+        catamins: 9999,
+        catseyes: 9999,
+        catfruit: 998,
+        base_materials: 9999,
+        talent_orbs: 998
+    };
+
+    function getActiveItemLimits(sys) {
+        return Object.assign({}, DEFAULT_ITEM_LIMITS, (sys && sys.item_limits) || {});
+    }
+
+    function applyItemLimits(sys) {
+        const limits = getActiveItemLimits(sys);
+        const inputBindings = [
+            ['catfood', 'catfood', false],
+            ['xp', 'xp', false],
+            ['np', 'np', false],
+            ['leadership', 'leadership', false],
+            ['normalTickets', 'normal_tickets', false],
+            ['rareTickets', 'rare_tickets', false],
+            ['platinumTickets', 'platinum_tickets', true],
+            ['platinumShards', 'platinum_shards', false],
+            ['legendTickets', 'legend_tickets', true]
+        ];
+        inputBindings.forEach(([domId, key, keepParenNote]) => {
+            const input = document.getElementById(domId);
+            if (!input) return;
+            const limitVal = limits[key];
+            input.max = limitVal;
+            const tipEl = input.parentElement ? input.parentElement.querySelector('small.tip') : null;
+            if (tipEl) {
+                const numStr = Number(limitVal).toLocaleString();
+                if (keepParenNote && tipEl.textContent.includes('(')) {
+                    tipEl.textContent = tipEl.textContent.replace(/:\s*[\d,]+/, `: ${numStr}`);
+                } else {
+                    const prefix = tipEl.textContent.split(':')[0] || '上限';
+                    tipEl.textContent = `${prefix}: ${numStr}`;
+                }
+            }
+        });
+
+        const gridBindings = [
+            ['battle-items-grid', 'battle_items', '戰鬥道具'],
+            ['catamins-grid', 'catamins', '喵力達'],
+            ['catseyes-grid', 'catseyes', '貓眼石'],
+            ['catfruit-grid', 'catfruit', '貓薄荷'],
+            ['base-materials-grid', 'base_materials', '基地素材'],
+            ['talent-orbs-grid', 'talent_orbs', '本能玉']
+        ];
+        gridBindings.forEach(([gridId, key, prefix]) => {
+            const grid = document.getElementById(gridId);
+            if (!grid) return;
+            const limitVal = limits[key];
+            grid.querySelectorAll(`input.${prefix}-input`).forEach(inp => {
+                inp.max = limitVal;
+            });
+            const heading = grid.parentElement ? grid.parentElement.querySelector('h4') : null;
+            if (heading) {
+                heading.textContent = heading.textContent.replace(/[\d,]+(?=\D*$)/, Number(limitVal).toLocaleString());
+            }
+        });
+    }
+
+    window.addEventListener('weblangchange', () => {
+        if (cachedSystemStatus) {
+            applyItemLimits(cachedSystemStatus);
+        }
+    });
+
     function applyFeatureModuleStatus(sys) {
         if (!sys) return;
+        applyItemLimits(sys);
         const btnItems = document.querySelector('.dashboard-tabs .tab-btn[data-tab="items"]');
         const btnAdv = document.querySelector('.dashboard-tabs .tab-btn[data-tab="advanced"]');
         const secItems = document.getElementById('items');
@@ -365,7 +446,17 @@ document.addEventListener('DOMContentLoaded', () => {
             data = [];
         }
 
-        const maxLimit = (prefix === '貓薄荷' || prefix === '本能玉') ? 998 : 9999;
+        const limits = getActiveItemLimits(cachedSystemStatus);
+        const prefixToKey = {
+            '戰鬥道具': 'battle_items',
+            '喵力達': 'catamins',
+            '貓眼石': 'catseyes',
+            '貓薄荷': 'catfruit',
+            '基地素材': 'base_materials',
+            '本能玉': 'talent_orbs'
+        };
+        const limitKey = prefixToKey[prefix];
+        const maxLimit = limitKey ? limits[limitKey] : 9999;
 
         data.forEach((val, i) => {
             const item = document.createElement('div');
@@ -1918,7 +2009,37 @@ document.addEventListener('DOMContentLoaded', () => {
     const adminWelcomePopupEnabled = document.getElementById('adminWelcomePopupEnabled');
     const adminWelcomePopupTitle = document.getElementById('adminWelcomePopupTitle');
     const adminWelcomePopupMessage = document.getElementById('adminWelcomePopupMessage');
+    const btnResetItemLimits = document.getElementById('btnResetItemLimits');
     const btnSaveSystemSettings = document.getElementById('btnSaveSystemSettings');
+
+    function populateAdminItemLimits(itemLimits) {
+        const limits = Object.assign({}, DEFAULT_ITEM_LIMITS, itemLimits || {});
+        Object.keys(DEFAULT_ITEM_LIMITS).forEach(key => {
+            const el = document.getElementById(`adminLimit_${key}`);
+            if (el) el.value = limits[key];
+        });
+    }
+
+    function collectAdminItemLimits() {
+        const limits = {};
+        Object.keys(DEFAULT_ITEM_LIMITS).forEach(key => {
+            const el = document.getElementById(`adminLimit_${key}`);
+            if (el) {
+                const parsed = parseInt(el.value, 10);
+                limits[key] = isNaN(parsed) ? DEFAULT_ITEM_LIMITS[key] : Math.max(0, parsed);
+            } else {
+                limits[key] = DEFAULT_ITEM_LIMITS[key];
+            }
+        });
+        return limits;
+    }
+
+    if (btnResetItemLimits) {
+        btnResetItemLimits.addEventListener('click', () => {
+            populateAdminItemLimits(DEFAULT_ITEM_LIMITS);
+            showNotification('已恢復預設上限數值（請點擊「儲存系統設定」以套用）', 'info');
+        });
+    }
     const btnResetDailyLimits = document.getElementById('btnResetDailyLimits');
     const btnRefreshDailyUsage = document.getElementById('btnRefreshDailyUsage');
     const todayUsageTableBody = document.getElementById('todayUsageTableBody');
@@ -1996,6 +2117,7 @@ document.addEventListener('DOMContentLoaded', () => {
             if (adminWelcomePopupMessage) {
                 adminWelcomePopupMessage.value = s.welcome_popup_message || '';
             }
+            populateAdminItemLimits(s.item_limits);
 
             renderTodayUsageTable(data.today_usage || []);
         } catch (err) {
@@ -2058,7 +2180,8 @@ document.addEventListener('DOMContentLoaded', () => {
                     advanced_mod_disabled_message: adminAdvancedModDisabledMsg ? adminAdvancedModDisabledMsg.value.trim() : '',
                     welcome_popup_enabled: adminWelcomePopupEnabled ? adminWelcomePopupEnabled.checked : false,
                     welcome_popup_title: adminWelcomePopupTitle ? adminWelcomePopupTitle.value.trim() : '公告通知',
-                    welcome_popup_message: adminWelcomePopupMessage ? adminWelcomePopupMessage.value.trim() : ''
+                    welcome_popup_message: adminWelcomePopupMessage ? adminWelcomePopupMessage.value.trim() : '',
+                    item_limits: collectAdminItemLimits()
                 };
                 const res = await fetch('/admin/system/settings', {
                     method: 'POST',
@@ -2071,7 +2194,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 const data = await res.json();
                 if (!res.ok) throw new Error(data.detail || '儲存失敗');
                 showNotification('系統設定已成功儲存！', 'success');
-                if (typeof fetchSystemStatus === 'function') fetchSystemStatus();
+                if (typeof fetchSystemStatus === 'function') fetchSystemStatus(true);
             } catch (err) {
                 console.error(err);
                 showNotification('儲存失敗: ' + err.message, 'error');

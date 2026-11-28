@@ -173,3 +173,65 @@ def test_daily_limit_tracking_and_reset():
     today_str = system_settings.get_today_str()
     count_after = database.get_inquiry_daily_count(test_inquiry, today_str)
     assert count_after == 0
+
+
+def test_admin_item_limits_settings_and_patch_clamping():
+    from types import SimpleNamespace
+    from bc_editor_web.service import BCSFE_Service
+
+    admin_headers = {"X-Admin-Password": os.environ.get("ADMIN_PASSWORD", "admin123")}
+
+    # 1. 預設公開 API 應包含 item_limits
+    pub_res = client.get("/api/system/status")
+    assert pub_res.status_code == 200
+    assert pub_res.json()["system"]["item_limits"]["catfood"] == 45000
+    assert pub_res.json()["system"]["item_limits"]["battle_items"] == 9999
+
+    # 2. 後台調整一般道具上限（含負數清理為 0）
+    res = client.post("/admin/system/settings", json={
+        "item_limits": {
+            "catfood": 12000,
+            "rare_tickets": 50,
+            "battle_items": 500,
+            "catfruit": 100,
+            "np": -5,
+        }
+    }, headers=admin_headers)
+    assert res.status_code == 200
+    saved_limits = res.json()["settings"]["item_limits"]
+    assert saved_limits["catfood"] == 12000
+    assert saved_limits["rare_tickets"] == 50
+    assert saved_limits["battle_items"] == 500
+    assert saved_limits["catfruit"] == 100
+    assert saved_limits["np"] == 0
+    # 未指定的欄位維持預設
+    assert saved_limits["xp"] == 99999999
+
+    # 3. 公開 API 應同步回傳新上限
+    pub_res2 = client.get("/api/system/status")
+    assert pub_res2.status_code == 200
+    assert pub_res2.json()["system"]["item_limits"]["catfood"] == 12000
+
+    # 4. BCSFE_Service.patch_items 應依後台上限截斷
+    from bcsfe import core
+    core.core_data.init_data()
+    svc = BCSFE_Service()
+    svc.current_save = SimpleNamespace(
+        catfood=0,
+        rare_tickets=0,
+        np=10,
+        battle_items=SimpleNamespace(items=[SimpleNamespace(amount=0), SimpleNamespace(amount=0)]),
+        catfruit=[0, 0],
+    )
+    svc.patch_items({
+        "catfood": 30000,
+        "rare_tickets": 200,
+        "np": 999,
+        "battle_items": [9999, 120],
+        "catfruit": [998, 50],
+    })
+    assert svc.current_save.catfood == 12000
+    assert svc.current_save.rare_tickets == 50
+    assert svc.current_save.np == 0
+    assert [i.amount for i in svc.current_save.battle_items.items] == [500, 120]
+    assert svc.current_save.catfruit == [100, 50]

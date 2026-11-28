@@ -224,53 +224,62 @@ class BCSFE_Service:
         if not self.current_save:
             return False
             
+        from bc_editor_web.system_settings import get_system_settings
         max_vals = core.core_data.max_value_manager
+        item_limits = get_system_settings().get("item_limits") or {}
+
+        def _limit(key: str, fallback: int) -> int:
+            val = item_limits.get(key)
+            if val is None:
+                return fallback
+            try:
+                return max(0, int(val))
+            except (ValueError, TypeError):
+                return fallback
 
         # 基礎物資與貨幣
         if "catfood" in updates and updates["catfood"] is not None:
-            # 貓罐頭強制上限 45,000 以維護安全
-            self.current_save.catfood = self._clamp(updates["catfood"], max_vals.catfood)
+            self.current_save.catfood = self._clamp(updates["catfood"], _limit("catfood", max_vals.catfood))
             
         if "xp" in updates and updates["xp"] is not None:
-            self.current_save.xp = self._clamp(updates["xp"], max_vals.xp)
+            self.current_save.xp = self._clamp(updates["xp"], _limit("xp", max_vals.xp))
         if "np" in updates and updates["np"] is not None:
-            self.current_save.np = self._clamp(updates["np"], max_vals.np)
+            self.current_save.np = self._clamp(updates["np"], _limit("np", max_vals.np))
         if "leadership" in updates and updates["leadership"] is not None:
-            self.current_save.leadership = self._clamp(updates["leadership"], max_vals.leadership)
+            self.current_save.leadership = self._clamp(updates["leadership"], _limit("leadership", max_vals.leadership))
             
         if "normal_tickets" in updates and updates["normal_tickets"] is not None:
-            self.current_save.normal_tickets = self._clamp(updates["normal_tickets"], max_vals.normal_tickets)
+            self.current_save.normal_tickets = self._clamp(updates["normal_tickets"], _limit("normal_tickets", max_vals.normal_tickets))
         if "rare_tickets" in updates and updates["rare_tickets"] is not None:
-            self.current_save.rare_tickets = self._clamp(updates["rare_tickets"], 299)
+            self.current_save.rare_tickets = self._clamp(updates["rare_tickets"], _limit("rare_tickets", 299))
         if "platinum_tickets" in updates and updates["platinum_tickets"] is not None:
-            self.current_save.platinum_tickets = self._clamp(updates["platinum_tickets"], max_vals.platinum_tickets)
+            self.current_save.platinum_tickets = self._clamp(updates["platinum_tickets"], _limit("platinum_tickets", max_vals.platinum_tickets))
         if "legend_tickets" in updates and updates["legend_tickets"] is not None:
-            self.current_save.legend_tickets = self._clamp(updates["legend_tickets"], max_vals.legend_tickets)
+            self.current_save.legend_tickets = self._clamp(updates["legend_tickets"], _limit("legend_tickets", max_vals.legend_tickets))
         if "platinum_shards" in updates and updates["platinum_shards"] is not None:
-            # 白金碎片上限 99
-            self.current_save.platinum_shards = self._clamp(updates["platinum_shards"], 99)
+            self.current_save.platinum_shards = self._clamp(updates["platinum_shards"], _limit("platinum_shards", 99))
             
         if "battle_items" in updates and updates["battle_items"]:
-            limit = max_vals.battle_items
+            limit = _limit("battle_items", max_vals.battle_items)
             for i, val in enumerate(updates["battle_items"]):
                 if i < len(self.current_save.battle_items.items):
                     self.current_save.battle_items.items[i].amount = self._clamp(val, limit)
                     
         if "catseyes" in updates and updates["catseyes"]:
-            limit = max_vals.catseyes
+            limit = _limit("catseyes", max_vals.catseyes)
             self.current_save.catseyes = [self._clamp(val, limit) for val in updates["catseyes"]]
             
         if "catfruit" in updates and updates["catfruit"]:
-            limit = max_vals.catfruit_new
+            limit = _limit("catfruit", max_vals.catfruit_new)
             self.current_save.catfruit = [self._clamp(val, limit) for val in updates["catfruit"]]
             
         if "catamins" in updates and updates["catamins"]:
-            limit = max_vals.catamins
+            limit = _limit("catamins", max_vals.catamins)
             self.current_save.catamins = [self._clamp(val, limit) for val in updates["catamins"]]
 
         if "base_materials" in updates and updates["base_materials"]:
             materials = self.current_save.ototo.base_materials.materials
-            limit = max_vals.base_materials
+            limit = _limit("base_materials", max_vals.base_materials)
             for i, val in enumerate(updates["base_materials"]):
                 if i < len(materials):
                     materials[i].amount = self._clamp(val, limit)
@@ -278,7 +287,7 @@ class BCSFE_Service:
         if "talent_orbs" in updates and updates["talent_orbs"]:
             from bcsfe.core.game.catbase.talent_orbs import OrbInfoList
             orb_info_list = OrbInfoList.create(self.current_save)
-            limit = max_vals.talent_orbs
+            limit = _limit("talent_orbs", max_vals.talent_orbs)
             
             for key, val in updates["talent_orbs"].items():
                 if isinstance(key, str) and key.startswith("ATTR_"):

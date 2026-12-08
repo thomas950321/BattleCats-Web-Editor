@@ -831,13 +831,13 @@ html, body {
     display: flex;
     justify-content: center;
     align-items: center;
-    margin: 28px auto 28px;
+    margin: 40px auto 40px;
     width: 100%;
 }
 
 .header-logo {
-    height: 128px;
-    max-width: 90%;
+    height: 170px;
+    max-width: 92%;
     width: auto;
     object-fit: contain;
     cursor: pointer;
@@ -889,12 +889,12 @@ header h1 {
     }
 
     .header-logo-wrap {
-        margin: 26px auto 26px;
+        margin: 36px auto 36px;
     }
 
     .header-logo {
-        height: 96px;
-        max-width: 92%;
+        height: 132px;
+        max-width: 94%;
     }
 
     .header-app-title {
@@ -1155,7 +1155,8 @@ header h1 {
 }
 
 .footer-gh-icon,
-.footer-ig-icon {
+.footer-ig-icon,
+.footer-line-icon {
     width: 14px;
     height: 14px;
     vertical-align: middle;
@@ -2000,17 +2001,17 @@ div.hero-news-card {
 .nav-drawer-nav {
     display: flex;
     flex-direction: column;
-    padding: 14px 12px;
-    gap: 6px;
-    flex: 1;
-    overflow-y: auto;
+    padding: 10px 12px 6px;
+    gap: 4px;
+    flex: 0 0 auto;
+    overflow-y: visible;
 }
 
 .nav-drawer-link {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    padding: 13px 16px;
+    padding: 10px 16px;
     border-radius: 12px;
     color: #1f2937;
     text-decoration: none;
@@ -2055,7 +2056,7 @@ div.hero-news-card {
 }
 
 .nav-drawer-footer {
-    padding: 14px 18px 20px 18px;
+    padding: 12px 18px 16px 18px;
     border-top: 1.5px solid #f1f3f5;
     background: #ffffff;
     overflow: visible;
@@ -2071,7 +2072,7 @@ div.hero-news-card {
     width: 100%;
     display: flex;
     justify-content: center;
-    padding-top: 52px;
+    padding-top: 0;
 }
 
 .nav-drawer-install-deco {

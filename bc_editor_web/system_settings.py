@@ -28,6 +28,52 @@ DEFAULT_ITEM_LIMITS: Dict[str, int] = {
     "talent_orbs": 998,
 }
 
+DEFAULT_ADVANCED_FEATURE_TOGGLES: Dict[str, bool] = {
+    # 進階資源與自由輸入
+    "catfood": True,
+    "xp": True,
+    "np": True,
+    "leadership": True,
+    "normal_tickets": True,
+    "rare_tickets": True,
+    "platinum_tickets": True,
+    "platinum_shards": True,
+    "legend_tickets": True,
+    # 各類素材與道具
+    "battle_items": True,
+    "catamins": True,
+    "catseyes": True,
+    "catfruit": True,
+    "base_materials": True,
+    "talent_orbs": True,
+    # 關卡解鎖
+    "clear_tutorial": True,
+    "clear_world": True,
+    "clear_future": True,
+    "clear_cosmos": True,
+    "clear_aku": True,
+    # 主線進度
+    "max_treasures_world": True,
+    "max_treasures_future": True,
+    "max_treasures_cosmos": True,
+    "unlock_medals": True,
+    # 貓咪全項套餐
+    "unlock_all_cats": True,
+    "max_level": True,
+    "true_form": True,
+    "fourth_form": True,
+    "max_talents": True,
+    # 獲得特定貓咪 (批次)
+    "cats_batch": True,
+    # 加碼多多
+    "max_gamatoto": True,
+    "best_members": True,
+    # 其他參數設定
+    "labyrinth_medals": True,
+    "play_time": True,
+    "gold_pass_renewal": True,
+}
+
 DEFAULT_SYSTEM_SETTINGS: Dict[str, Any] = {
     "status": "normal",  # "normal" | "maintenance" | "closed"
     "maintenance_message": "伺服器維護中，修改器暫停開放，請稍後再試。",
@@ -41,8 +87,24 @@ DEFAULT_SYSTEM_SETTINGS: Dict[str, Any] = {
     "welcome_popup_enabled": False,
     "welcome_popup_title": "公告通知",
     "welcome_popup_message": "",
+    "vip_ig_url": "https://www.instagram.com/meom.9423966",
     "item_limits": dict(DEFAULT_ITEM_LIMITS),
+    "vip_item_limits": dict(DEFAULT_ITEM_LIMITS),
+    "advanced_feature_toggles": dict(DEFAULT_ADVANCED_FEATURE_TOGGLES),
 }
+
+
+def _sanitize_advanced_feature_toggles(raw_toggles: Any) -> Dict[str, bool]:
+    """清理並補齊進階功能細項開關設定，確保皆為布林值。"""
+    clean_toggles = dict(DEFAULT_ADVANCED_FEATURE_TOGGLES)
+    if not isinstance(raw_toggles, dict):
+        return clean_toggles
+    for key, default_val in DEFAULT_ADVANCED_FEATURE_TOGGLES.items():
+        if key in raw_toggles and raw_toggles[key] is not None:
+            clean_toggles[key] = bool(raw_toggles[key])
+        else:
+            clean_toggles[key] = default_val
+    return clean_toggles
 
 
 def _sanitize_item_limits(raw_limits: Any) -> Dict[str, int]:
@@ -81,6 +143,8 @@ def get_system_settings() -> Dict[str, Any]:
     if isinstance(data, dict):
         merged.update(data)
     merged["item_limits"] = _sanitize_item_limits(merged.get("item_limits"))
+    merged["vip_item_limits"] = _sanitize_item_limits(merged.get("vip_item_limits"))
+    merged["advanced_feature_toggles"] = _sanitize_advanced_feature_toggles(merged.get("advanced_feature_toggles"))
     return merged
 
 
@@ -91,6 +155,12 @@ def save_system_settings(settings: Dict[str, Any]) -> Dict[str, Any]:
     raw_item_limits = settings.get("item_limits")
     if raw_item_limits is None:
         raw_item_limits = get_system_settings().get("item_limits")
+    raw_vip_item_limits = settings.get("vip_item_limits")
+    if raw_vip_item_limits is None:
+        raw_vip_item_limits = get_system_settings().get("vip_item_limits")
+    raw_adv_toggles = settings.get("advanced_feature_toggles")
+    if raw_adv_toggles is None:
+        raw_adv_toggles = get_system_settings().get("advanced_feature_toggles")
 
     clean: Dict[str, Any] = {
         "status": str(settings.get("status") or "normal").strip().lower(),
@@ -105,7 +175,10 @@ def save_system_settings(settings: Dict[str, Any]) -> Dict[str, Any]:
         "welcome_popup_enabled": bool(settings.get("welcome_popup_enabled", False)),
         "welcome_popup_title": str(settings.get("welcome_popup_title") or DEFAULT_SYSTEM_SETTINGS["welcome_popup_title"]).strip(),
         "welcome_popup_message": str(settings.get("welcome_popup_message") or "").strip(),
+        "vip_ig_url": str(settings.get("vip_ig_url") or DEFAULT_SYSTEM_SETTINGS["vip_ig_url"]).strip(),
         "item_limits": _sanitize_item_limits(raw_item_limits),
+        "vip_item_limits": _sanitize_item_limits(raw_vip_item_limits),
+        "advanced_feature_toggles": _sanitize_advanced_feature_toggles(raw_adv_toggles),
     }
     if clean["status"] not in ("normal", "maintenance", "closed"):
         clean["status"] = "normal"
@@ -116,16 +189,17 @@ def save_system_settings(settings: Dict[str, Any]) -> Dict[str, Any]:
     return clean
 
 
-def check_inquiry_daily_limit(inquiry_code: str) -> Tuple[bool, str, int, int]:
+def check_inquiry_daily_limit(inquiry_code: str, custom_max_limit: int = None) -> Tuple[bool, str, int, int]:
     """
     檢查指定詢問碼今日是否已達上限。
+    若傳入 custom_max_limit（例如 VIP 序號的每日上限），則優先採用該上限。
     回傳：(是否允許, 提示訊息, 今日已使用次數, 最大上限次數)
     """
     settings = get_system_settings()
-    if not settings.get("daily_limit_enabled", True):
+    if custom_max_limit is None and not settings.get("daily_limit_enabled", True):
         return True, "", 0, 0
 
-    max_limit = int(settings.get("daily_limit_count", 3))
+    max_limit = int(custom_max_limit) if custom_max_limit is not None else int(settings.get("daily_limit_count", 3))
     if max_limit <= 0:
         return True, "", 0, 0
 

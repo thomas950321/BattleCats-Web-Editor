@@ -25,6 +25,8 @@ class BCSFE_Service:
         self.current_save: core.SaveFile | None = None
         self.server_handler: core.ServerHandler | None = None
         self.tutorial_auto_skipped = False
+        self.is_vip: bool = False
+        self.vip_code: str | None = None
 
     async def login_and_fetch(self, transfer_code: str, confirmation_code: str, country_code: str, game_version: str):
         self.tutorial_auto_skipped = False
@@ -224,12 +226,27 @@ class BCSFE_Service:
         if not self.current_save:
             return False
             
-        from bc_editor_web.system_settings import get_system_settings
+        from bc_editor_web.system_settings import get_system_settings, DEFAULT_ITEM_LIMITS
         max_vals = core.core_data.max_value_manager
-        item_limits = get_system_settings().get("item_limits") or {}
+        sys_settings = get_system_settings()
+        free_limits = sys_settings.get("item_limits") or {}
+        vip_limits = sys_settings.get("vip_item_limits") or dict(DEFAULT_ITEM_LIMITS)
+        if self.is_vip:
+            item_limits = vip_limits
+        else:
+            item_limits = free_limits
 
         def _limit(key: str, fallback: int) -> int:
             val = item_limits.get(key)
+            if val is None:
+                return fallback
+            try:
+                return max(0, int(val))
+            except (ValueError, TypeError):
+                return fallback
+
+        def _free_add_limit(key: str, fallback: int) -> int:
+            val = free_limits.get(key)
             if val is None:
                 return fallback
             try:
@@ -243,6 +260,12 @@ class BCSFE_Service:
             
         if "xp" in updates and updates["xp"] is not None:
             self.current_save.xp = self._clamp(updates["xp"], _limit("xp", max_vals.xp))
+        elif "xp_add" in updates and updates["xp_add"] is not None:
+            add_xp = self._clamp(updates["xp_add"], _free_add_limit("xp", DEFAULT_ITEM_LIMITS["xp"]))
+            if add_xp > 0:
+                safe_xp = max(DEFAULT_ITEM_LIMITS["xp"], int(free_limits.get("xp", 0) or 0))
+                self.current_save.xp = min(safe_xp, max(0, int(self.current_save.xp)) + add_xp)
+
         if "np" in updates and updates["np"] is not None:
             self.current_save.np = self._clamp(updates["np"], _limit("np", max_vals.np))
         if "leadership" in updates and updates["leadership"] is not None:
@@ -250,8 +273,19 @@ class BCSFE_Service:
             
         if "normal_tickets" in updates and updates["normal_tickets"] is not None:
             self.current_save.normal_tickets = self._clamp(updates["normal_tickets"], _limit("normal_tickets", max_vals.normal_tickets))
+        elif "normal_tickets_add" in updates and updates["normal_tickets_add"] is not None:
+            add_norm = self._clamp(updates["normal_tickets_add"], _free_add_limit("normal_tickets", DEFAULT_ITEM_LIMITS["normal_tickets"]))
+            if add_norm > 0:
+                safe_norm = max(DEFAULT_ITEM_LIMITS["normal_tickets"], int(free_limits.get("normal_tickets", 0) or 0))
+                self.current_save.normal_tickets = min(safe_norm, max(0, int(self.current_save.normal_tickets)) + add_norm)
+
         if "rare_tickets" in updates and updates["rare_tickets"] is not None:
             self.current_save.rare_tickets = self._clamp(updates["rare_tickets"], _limit("rare_tickets", 299))
+        elif "rare_tickets_add" in updates and updates["rare_tickets_add"] is not None:
+            add_rare = self._clamp(updates["rare_tickets_add"], _free_add_limit("rare_tickets", DEFAULT_ITEM_LIMITS["rare_tickets"]))
+            if add_rare > 0:
+                safe_rare = max(DEFAULT_ITEM_LIMITS["rare_tickets"], int(free_limits.get("rare_tickets", 0) or 0))
+                self.current_save.rare_tickets = min(safe_rare, max(0, int(self.current_save.rare_tickets)) + add_rare)
         if "platinum_tickets" in updates and updates["platinum_tickets"] is not None:
             self.current_save.platinum_tickets = self._clamp(updates["platinum_tickets"], _limit("platinum_tickets", max_vals.platinum_tickets))
         if "legend_tickets" in updates and updates["legend_tickets"] is not None:

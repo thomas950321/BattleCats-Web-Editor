@@ -1,0 +1,224 @@
+import sys
+import types
+import time
+import pytest
+from fastapi.testclient import TestClient
+
+
+@pytest.fixture
+def fake_db(monkeypatch):
+    if "bc_editor_web.database" not in sys.modules:
+        stub = types.ModuleType("bc_editor_web.database")
+        sys.modules["bc_editor_web.database"] = stub
+    from bc_editor_web import database
+
+    store = {}
+
+    def get_site_config(key, default=None, *, use_cache=True):
+        return store.get(key, default)
+
+    def set_site_config(key, value):
+        store[key] = value
+        return True
+
+    def get_inquiry_daily_count(inquiry_code, date_str):
+        return store.get(f"usage:{inquiry_code}:{date_str}", 0)
+
+    monkeypatch.setattr(database, "use_supabase", True, raising=False)
+    monkeypatch.setattr(database, "get_site_config", get_site_config, raising=False)
+    monkeypatch.setattr(database, "set_site_config", set_site_config, raising=False)
+    monkeypatch.setattr(database, "get_inquiry_daily_count", get_inquiry_daily_count, raising=False)
+    return store
+
+
+def test_vip_generate_validate_toggle_delete(fake_db):
+
+    from bc_editor_web import vip_manager
+
+    rec = vip_manager.generate_vip_code(
+        valid_days=30,
+        daily_limit=10,
+        max_total_uses=2,
+        max_inquiries=1,
+        note="IG:@test_user",
+    )
+    code = rec["code"]
+    assert code.startswith("BCVIP-")
+    assert rec["daily_limit"] == 10
+    assert rec["valid_days"] == 30
+    assert rec["expires_at"] > time.time()
+
+    # 驗證有效但不消耗
+    ok, msg, info = vip_manager.validate_vip_code(code, consume=False)
+    assert ok is True
+    assert info["daily_limit"] == 10
+    assert info["total_used"] == 0
+
+    # 綁定第一個詢問碼並消耗一次
+    ok, _, info = vip_manager.validate_vip_code(code, inquiry_code="inq_1111", consume=True)
+    assert ok is True
+    assert info["total_used"] == 1
+    assert info["bound_count"] == 1
+
+    # 綁定第二個詢問碼應被拒絕（max_inquiries=1）
+    ok, err, _ = vip_manager.validate_vip_code(code, inquiry_code="inq_2222", consume=False)
+    assert ok is False
+    assert "綁定達上限" in err
+
+    # 同一詢問碼再消耗一次（達 max_total_uses=2）
+    ok, _, info = vip_manager.validate_vip_code(code, inquiry_code="inq_1111", consume=True)
+    assert ok is True
+    assert info["total_used"] == 2
+
+    # 第 3 次應達總次數上限
+    ok, err, _ = vip_manager.validate_vip_code(code, inquiry_code="inq_1111", consume=False)
+    assert ok is False
+    assert "總使用次數上限" in err
+
+    # 測試停用與啟用（含 daily_limit=0 每日不限）
+    rec2 = vip_manager.generate_vip_code(valid_days=0, daily_limit=0, max_total_uses=2, max_inquiries=1)
+    assert rec2["daily_limit"] == 0
+    toggled = vip_manager.toggle_vip_code(rec2["code"])
+    assert toggled["active"] is False
+    ok, err, _ = vip_manager.validate_vip_code(rec2["code"])
+    assert ok is False
+    assert "停用" in err
+
+    vip_manager.toggle_vip_code(rec2["code"])
+    ok, _, info2 = vip_manager.validate_vip_code(rec2["code"])
+    assert ok is True
+    assert info2["expires_str"] == "永久有效"
+    assert info2["daily_limit"] == 0
+    assert info2["today_remaining"] is None
+
+    # 測試過期
+    fake_db[vip_manager.VIP_CONFIG_KEY][rec2["code"]]["expires_at"] = time.time() - 10
+    ok, err, _ = vip_manager.validate_vip_code(rec2["code"])
+    assert ok is False
+    assert "過期" in err
+
+    # 測試刪除
+    assert vip_manager.delete_vip_code(rec2["code"]) is True
+    assert vip_manager.delete_vip_code(rec2["code"]) is False
+
+
+def test_vip_custom_daily_limit_override(fake_db):
+    fake_db["system_settings"] = {
+        "daily_limit_enabled": True,
+        "daily_limit_count": 1,
+        "daily_limit_message": "已達免費上限",
+    }
+    from bc_editor_web import system_settings
+
+    today = system_settings.get_today_str()
+    fake_db[f"usage:inq_abc:{today}"] = 3
+
+    # 免費版上限 1 次，已用 3 次 -> 阻擋
+    allowed, _, _, max_free = system_settings.check_inquiry_daily_limit("inq_abc")
+    assert allowed is False
+    assert max_free == 1
+
+    # VIP 上限 10 次，已用 3 次 -> 放行
+    allowed_vip, _, _, max_vip = system_settings.check_inquiry_daily_limit("inq_abc", custom_max_limit=10)
+    assert allowed_vip is True
+    assert max_vip == 10
+
+
+def test_incremental_add_respects_admin_limit_and_safe_cap(fake_db):
+    fake_db["system_settings"] = {
+        "item_limits": {
+            "xp": 1000000,
+            "normal_tickets": 50,
+            "rare_tickets": 100,
+        }
+    }
+    from bcsfe import core
+    core.core_data.init_data()
+    from bc_editor_web.service import BCSFE_Service
+
+    svc = BCSFE_Service()
+    svc.is_vip = False
+
+    class DummySave:
+        xp = 500000
+        normal_tickets = 10
+        rare_tickets = 250
+
+    svc.current_save = DummySave()
+    svc.patch_items({
+        "xp_add": 5000000,            # 超過後台 1,000,000 -> 應被限制為 +1,000,000 -> 1,500,000
+        "normal_tickets_add": 30,     # 未超過 50 -> +30 -> 40
+        "rare_tickets_add": 100,      # 原 250 + 100 = 350 -> 應被安全總上限 299 限制
+    })
+    assert svc.current_save.xp == 1500000
+    assert svc.current_save.normal_tickets == 40
+    assert svc.current_save.rare_tickets == 299
+
+
+def test_vip_verify_rate_limited(fake_db, monkeypatch):
+    from bc_editor_web import main
+
+    monkeypatch.setattr(main.login_limiter, "is_allowed", lambda ip: False)
+    client = TestClient(main.app)
+    res = client.post("/api/vip/verify", json={"vip_code": "BCVIP-AAAA-BBBB"})
+    assert res.status_code == 429
+
+
+def test_login_rejects_when_vip_consume_fails_on_race(fake_db, monkeypatch):
+    from bc_editor_web import main, vip_manager, system_settings
+
+    fake_db["system_settings"] = {"status": "normal", "daily_limit_enabled": True, "daily_limit_count": 3}
+    monkeypatch.setattr(main.login_limiter, "is_allowed", lambda ip: True)
+    monkeypatch.setattr(system_settings, "record_inquiry_usage", lambda inq: 1)
+
+    rec = vip_manager.generate_vip_code(valid_days=30, daily_limit=10, max_total_uses=1, max_inquiries=1)
+    code = rec["code"]
+
+    async def fake_login_and_fetch(self, transfer_code, confirmation_code, country_code, game_version):
+        class DummySave:
+            inquiry_code = "inq_race_1"
+        self.current_save = DummySave()
+        # 模擬在 login_and_fetch 期間被另一筆併發請求消耗完最後 1 次額度
+        vip_manager.validate_vip_code(code, inquiry_code="inq_other", consume=True)
+        return True, "ok"
+
+    monkeypatch.setattr(main.BCSFE_Service, "login_and_fetch", fake_login_and_fetch)
+
+    client = TestClient(main.app)
+    res = client.post(
+        "/login",
+        json={
+            "transfer_code": "abc123456",
+            "confirmation_code": "1234",
+            "country_code": "tw",
+            "game_version": "15.5.0",
+            "vip_code": code,
+        },
+    )
+    assert res.status_code == 403
+    assert "上限" in res.json()["detail"]
+
+
+def test_vip_validate_bypasses_cache_on_consume_and_checks_save(fake_db, monkeypatch):
+    from bc_editor_web import database, vip_manager
+
+    rec = vip_manager.generate_vip_code(valid_days=30, daily_limit=10, max_total_uses=2, max_inquiries=1)
+    code = rec["code"]
+
+    seen_use_cache = []
+    orig_get = database.get_site_config
+
+    def spy_get(key, default=None, *, use_cache=True):
+        seen_use_cache.append(use_cache)
+        return orig_get(key, default=default, use_cache=use_cache)
+
+    monkeypatch.setattr(database, "get_site_config", spy_get)
+    ok, _, _ = vip_manager.validate_vip_code(code, inquiry_code="inq_1", consume=True)
+    assert ok is True
+    assert seen_use_cache[-1] is False
+
+    monkeypatch.setattr(database, "set_site_config", lambda k, v: False)
+    ok2, err2, _ = vip_manager.validate_vip_code(code, inquiry_code="inq_1", consume=True)
+    assert ok2 is False
+    assert "寫入失敗" in err2
+

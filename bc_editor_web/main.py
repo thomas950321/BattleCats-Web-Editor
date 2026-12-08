@@ -10,7 +10,7 @@ from fastapi.staticfiles import StaticFiles
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.middleware.gzip import GZipMiddleware
 # pyrefly: ignore [missing-import]
-from bc_editor_web.models import SaveLogin, SavePatchRequest, TransplantRequest, RestoreRequest, CarouselUpdateRequest, NewsUpdateRequest, SystemSettingsUpdateRequest
+from bc_editor_web.models import SaveLogin, SavePatchRequest, TransplantRequest, RestoreRequest, CarouselUpdateRequest, NewsUpdateRequest, SystemSettingsUpdateRequest, VipVerifyRequest, VipGenerateRequest
 # pyrefly: ignore [missing-import]
 from bc_editor_web.service import session_manager, BCSFE_Service
 from bc_editor_web import scanner
@@ -218,7 +218,7 @@ if _allowed_origins:
         allow_origins=_allowed_origins,
         allow_credentials=False,
         allow_methods=["GET", "POST", "DELETE", "OPTIONS"],
-        allow_headers=["Content-Type", "X-Editor-Password", "X-Admin-Password", "X-Session-Token"],
+        allow_headers=["Content-Type", "X-Editor-Password", "X-Admin-Password", "X-Session-Token", "X-VIP-Code"],
         expose_headers=[],
     )
 app.add_middleware(GZipMiddleware, minimum_size=1000)
@@ -376,14 +376,28 @@ async def manifest_json():
     )
 
 @app.post("/login")
-async def login(credentials: SaveLogin, request: Request, x_editor_password: Optional[str] = Header(None)):
+async def login(
+    credentials: SaveLogin,
+    request: Request,
+    x_editor_password: Optional[str] = Header(None),
+    x_vip_code: Optional[str] = Header(None),
+):
     client_ip = get_client_ip(request)
     if not login_limiter.is_allowed(client_ip):
         raise HTTPException(status_code=429, detail="連線頻率過高，為保護系統請稍候 1 分鐘後再試。")
 
-    from bc_editor_web.system_settings import get_system_settings, check_inquiry_daily_limit, record_inquiry_usage
+    from bc_editor_web.system_settings import get_system_settings, check_inquiry_daily_limit, record_inquiry_usage, DEFAULT_ITEM_LIMITS
+    from bc_editor_web import vip_manager
+
+    raw_vip_code = (credentials.vip_code or x_vip_code or "").strip()
+    vip_info = None
+    if raw_vip_code:
+        ok, vip_err, vip_info = vip_manager.validate_vip_code(raw_vip_code, consume=False)
+        if not ok:
+            raise HTTPException(status_code=403, detail=vip_err)
+
     sys_settings = get_system_settings()
-    if sys_settings.get("status") != "normal":
+    if sys_settings.get("status") != "normal" and not vip_info:
         msg = sys_settings.get("maintenance_message") or "伺服器維護中，修改器暫停開放，請稍後再試。"
         raise HTTPException(status_code=503, detail=msg)
 
@@ -401,10 +415,30 @@ async def login(credentials: SaveLogin, request: Request, x_editor_password: Opt
 
     # 檢查同詢問碼（同隻帳號）每日修改次數限制
     inquiry_code = getattr(svc.current_save, "inquiry_code", "") or ""
-    allowed, limit_msg, current_count, max_limit = check_inquiry_daily_limit(inquiry_code)
-    if not allowed:
-        session_manager.delete(session_id)
-        raise HTTPException(status_code=429, detail=limit_msg)
+    if vip_info:
+        ok_inq, vip_inq_err, vip_info = vip_manager.validate_vip_code(raw_vip_code, inquiry_code=inquiry_code, consume=False)
+        if not ok_inq:
+            session_manager.delete(session_id)
+            raise HTTPException(status_code=403, detail=vip_inq_err)
+        allowed, limit_msg, current_count, max_limit = check_inquiry_daily_limit(
+            inquiry_code, custom_max_limit=vip_info["daily_limit"]
+        )
+        if not allowed:
+            session_manager.delete(session_id)
+            raise HTTPException(status_code=429, detail=f"今日此 VIP 帳號使用次數已達上限 ({max_limit} 次)，請明日再試。")
+        ok_consume, vip_consume_err, vip_info = vip_manager.validate_vip_code(
+            raw_vip_code, inquiry_code=inquiry_code, consume=True
+        )
+        if not ok_consume or not vip_info:
+            session_manager.delete(session_id)
+            raise HTTPException(status_code=403, detail=vip_consume_err)
+        svc.is_vip = True
+        svc.vip_code = vip_info["code"]
+    else:
+        allowed, limit_msg, current_count, max_limit = check_inquiry_daily_limit(inquiry_code)
+        if not allowed:
+            session_manager.delete(session_id)
+            raise HTTPException(status_code=429, detail=limit_msg)
 
     # 累計使用次數
     new_count = record_inquiry_usage(inquiry_code)
@@ -413,6 +447,9 @@ async def login(credentials: SaveLogin, request: Request, x_editor_password: Opt
         "status": "success",
         "message": message,
         "session_token": session_id,
+        "is_vip": svc.is_vip,
+        "vip_info": vip_info,
+        "vip_item_limits": (sys_settings.get("vip_item_limits") or DEFAULT_ITEM_LIMITS) if svc.is_vip else None,
         "daily_usage": {
             "current_count": new_count,
             "max_limit": max_limit
@@ -427,7 +464,9 @@ async def get_save(x_session_token: str = Header(...)):
         raise HTTPException(status_code=404, detail="存檔未載入")
     return data
 
-def check_maintenance_or_raise():
+def check_maintenance_or_raise(is_vip: bool = False):
+    if is_vip:
+        return
     from bc_editor_web.system_settings import get_system_settings
     sys_settings = get_system_settings()
     if sys_settings.get("status") != "normal":
@@ -465,23 +504,86 @@ def _has_effective_change(options) -> bool:
 
 @app.post("/save/patch")
 async def patch_save(updates: SavePatchRequest, x_session_token: str = Header(...)):
-    check_maintenance_or_raise()
+    svc = get_service_or_404(x_session_token)
+    check_maintenance_or_raise(svc.is_vip)
     from bc_editor_web.system_settings import get_system_settings
     sys_settings = get_system_settings()
-    if (_has_effective_change(updates.items) or _has_effective_change(updates.stages)) and not sys_settings.get("enable_item_mod", True):
-        msg = sys_settings.get("item_mod_disabled_message") or "道具修改功能維護中，暫停開放。"
-        raise HTTPException(status_code=403, detail=msg)
-    if _has_effective_change(updates.advanced) and not sys_settings.get("enable_advanced_mod", True):
-        msg = sys_settings.get("advanced_mod_disabled_message") or "進階功能維護中，暫停開放。"
-        raise HTTPException(status_code=403, detail=msg)
+    if not svc.is_vip:
+        items_dict = updates.items.model_dump(exclude_unset=True) if updates.items else {}
+        basic_keys = {"xp_add", "normal_tickets_add", "rare_tickets_add"}
+        has_basic_items = any(v is not None for k, v in items_dict.items() if k in basic_keys)
+        has_adv_items = any(v is not None for k, v in items_dict.items() if k not in basic_keys)
 
-    svc = get_service_or_404(x_session_token)
+        if has_basic_items and not sys_settings.get("enable_item_mod", True):
+            msg = sys_settings.get("item_mod_disabled_message") or "道具修改功能維護中，暫停開放。"
+            raise HTTPException(status_code=403, detail=msg)
+        if (has_adv_items or _has_effective_change(updates.stages) or _has_effective_change(updates.advanced)) and not sys_settings.get("enable_advanced_mod", True):
+            msg = sys_settings.get("advanced_mod_disabled_message") or "此為 VIP 專屬進階功能，請升級 VIP 解鎖。"
+            raise HTTPException(status_code=403, detail=msg)
+    adv_toggles = sys_settings.get("advanced_feature_toggles") or {}
+
     if _has_effective_change(updates.items):
-        svc.patch_items(updates.items.model_dump(exclude_unset=True))
+        items_payload = updates.items.model_dump(exclude_unset=True)
+        # 依後台進階功能開關過濾已關閉的進階欄位（保留基礎頁 *_add 增量修改）
+        item_toggle_map = {
+            "catfood": "catfood",
+            "xp": "xp",
+            "np": "np",
+            "leadership": "leadership",
+            "normal_tickets": "normal_tickets",
+            "rare_tickets": "rare_tickets",
+            "platinum_tickets": "platinum_tickets",
+            "platinum_shards": "platinum_shards",
+            "legend_tickets": "legend_tickets",
+            "battle_items": "battle_items",
+            "catamins": "catamins",
+            "catseyes": "catseyes",
+            "catfruit": "catfruit",
+            "base_materials": "base_materials",
+            "talent_orbs": "talent_orbs",
+            "labyrinth_medals": "labyrinth_medals",
+            "play_time": "play_time",
+            "gold_pass_renewal_times": "gold_pass_renewal",
+        }
+        for field_key, toggle_key in item_toggle_map.items():
+            if not adv_toggles.get(toggle_key, True):
+                items_payload.pop(field_key, None)
+        if items_payload:
+            svc.patch_items(items_payload)
+
     if _has_effective_change(updates.stages):
-        svc.patch_stages(updates.stages.model_dump(exclude_unset=True))
+        stages_payload = updates.stages.model_dump(exclude_unset=True)
+        for stage_key in (
+            "clear_tutorial", "clear_world", "clear_future", "clear_cosmos", "clear_aku",
+            "max_treasures_world", "max_treasures_future", "max_treasures_cosmos", "unlock_medals",
+        ):
+            if not adv_toggles.get(stage_key, True):
+                stages_payload[stage_key] = False
+        svc.patch_stages(stages_payload)
+
     if _has_effective_change(updates.advanced):
-        await svc.patch_advanced(updates.advanced.model_dump(exclude_unset=True))
+        adv_payload = updates.advanced.model_dump(exclude_unset=True)
+        cats_dict = adv_payload.get("cats")
+        if isinstance(cats_dict, dict):
+            cats_toggle_map = {
+                "unlock_all": "unlock_all_cats",
+                "max_level": "max_level",
+                "true_form": "true_form",
+                "fourth_form": "fourth_form",
+                "max_talents": "max_talents",
+            }
+            for cat_key, toggle_key in cats_toggle_map.items():
+                if not adv_toggles.get(toggle_key, True):
+                    cats_dict[cat_key] = False
+            if not adv_toggles.get("cats_batch", True):
+                cats_dict["unlock_cat_ids"] = None
+        prog_dict = adv_payload.get("progress")
+        if isinstance(prog_dict, dict):
+            if not adv_toggles.get("max_gamatoto", True):
+                prog_dict["max_gamatoto"] = False
+            if not adv_toggles.get("best_members", True):
+                prog_dict["best_gamatoto_members"] = False
+        await svc.patch_advanced(adv_payload)
 
     # T-010：回傳批次解鎖的逐一結果
     unlock_results = getattr(svc, "_last_unlock_results", None)
@@ -512,8 +614,8 @@ async def diagnose_save(x_session_token: str = Header(...)):
 
 @app.post("/save/upload")
 async def upload_save(x_session_token: str = Header(...)):
-    check_maintenance_or_raise()
     svc = get_service_or_404(x_session_token)
+    check_maintenance_or_raise(svc.is_vip)
     result, message = await svc.upload()
     if not result:
         raise HTTPException(status_code=400, detail=message)
@@ -687,7 +789,7 @@ async def reset_admin_news():
 
 @app.get("/api/system/status")
 def get_public_system_status():
-    from bc_editor_web.system_settings import get_system_settings
+    from bc_editor_web.system_settings import get_system_settings, DEFAULT_ITEM_LIMITS, DEFAULT_ADVANCED_FEATURE_TOGGLES
     settings = get_system_settings()
     return {
         "status": "success",
@@ -703,9 +805,56 @@ def get_public_system_status():
             "welcome_popup_enabled": settings.get("welcome_popup_enabled", False),
             "welcome_popup_title": settings.get("welcome_popup_title", "公告通知"),
             "welcome_popup_message": settings.get("welcome_popup_message", ""),
+            "vip_ig_url": settings.get("vip_ig_url", "https://www.instagram.com/"),
             "item_limits": settings.get("item_limits", {}),
+            "vip_item_limits": settings.get("vip_item_limits", DEFAULT_ITEM_LIMITS),
+            "advanced_feature_toggles": settings.get("advanced_feature_toggles", DEFAULT_ADVANCED_FEATURE_TOGGLES),
         }
     }
+
+@app.post("/api/vip/verify")
+async def verify_vip_code_api(req: VipVerifyRequest, request: Request):
+    client_ip = get_client_ip(request)
+    if not login_limiter.is_allowed(client_ip):
+        raise HTTPException(status_code=429, detail="連線頻率過高，為保護系統請稍候 1 分鐘後再試。")
+    from bc_editor_web import vip_manager
+    ok, msg, info = vip_manager.validate_vip_code(req.vip_code, consume=False)
+    if not ok:
+        raise HTTPException(status_code=400, detail=msg)
+    return {"status": "success", "message": msg, "vip": info}
+
+@app.get("/admin/vip/codes", dependencies=[Depends(verify_admin_password)])
+async def admin_list_vip_codes():
+    from bc_editor_web import vip_manager
+    return {"status": "success", "codes": vip_manager.list_vip_codes()}
+
+@app.post("/admin/vip/generate", dependencies=[Depends(verify_admin_password)])
+async def admin_generate_vip_code(req: VipGenerateRequest):
+    from bc_editor_web import vip_manager
+    record = vip_manager.generate_vip_code(
+        valid_days=req.valid_days,
+        daily_limit=req.daily_limit,
+        max_total_uses=req.max_total_uses,
+        max_inquiries=req.max_inquiries,
+        note=req.note,
+    )
+    return {"status": "success", "record": record}
+
+@app.post("/admin/vip/{code}/toggle", dependencies=[Depends(verify_admin_password)])
+async def admin_toggle_vip_code(code: str):
+    from bc_editor_web import vip_manager
+    record = vip_manager.toggle_vip_code(code)
+    if not record:
+        raise HTTPException(status_code=404, detail="找不到該 VIP 序號")
+    return {"status": "success", "record": record}
+
+@app.delete("/admin/vip/{code}", dependencies=[Depends(verify_admin_password)])
+async def admin_delete_vip_code(code: str):
+    from bc_editor_web import vip_manager
+    ok = vip_manager.delete_vip_code(code)
+    if not ok:
+        raise HTTPException(status_code=404, detail="找不到該 VIP 序號")
+    return {"status": "success"}
 
 @app.get("/admin/system/settings", dependencies=[Depends(verify_admin_password)])
 async def get_admin_system_settings():

@@ -81,7 +81,273 @@ document.addEventListener('DOMContentLoaded', () => {
     const systemAlertIndicator = document.getElementById('systemAlertIndicator');
     const btnCloseSystemAlert = document.getElementById('btnCloseSystemAlert');
 
-    function showSystemAlert(title, message, isWarning = false) {
+    let cachedSystemStatus = null;
+    let systemStatusPromise = null;
+    let welcomePopupShown = false;
+
+    // --- VIP 狀態與彈窗管理 ---
+    let activeVipCode = sessionStorage.getItem('bc_vip_code') || '';
+    let activeVipInfo = null;
+    try {
+        const rawVip = sessionStorage.getItem('bc_vip_info');
+        if (rawVip) activeVipInfo = JSON.parse(rawVip);
+    } catch (_) {
+        activeVipInfo = null;
+    }
+
+    const headerVipBtn = document.getElementById('headerVipBtn');
+    const headerVipBtnText = document.getElementById('headerVipBtnText');
+    const vipTopBanner = document.getElementById('vipTopBanner');
+    const btnOpenVipFromBanner = document.getElementById('btnOpenVipFromBanner');
+    const vipBannerTitle = document.getElementById('vipBannerTitle');
+    const loginVipActiveBadge = document.getElementById('loginVipActiveBadge');
+    const loginVipActiveText = document.getElementById('loginVipActiveText');
+
+    const vipUpgradeModal = document.getElementById('vipUpgradeModal');
+    const vipUpgradeTitleText = document.getElementById('vipUpgradeTitleText');
+    const vipLiveStatusCard = document.getElementById('vipLiveStatusCard');
+    const vipLiveCodeBadge = document.getElementById('vipLiveCodeBadge');
+    const vipLiveTodayRemain = document.getElementById('vipLiveTodayRemain');
+    const vipLiveCreatedAt = document.getElementById('vipLiveCreatedAt');
+    const vipLiveExpires = document.getElementById('vipLiveExpires');
+    const vipLiveTotalUses = document.getElementById('vipLiveTotalUses');
+    const vipLiveBoundCount = document.getElementById('vipLiveBoundCount');
+    const vipModalPerksList = document.getElementById('vipModalPerksList');
+    const vipPlansBox = document.getElementById('vipPlansBox');
+    const vipPromoBuyBox = document.getElementById('vipPromoBuyBox');
+    const btnNavDrawerOpenVip = document.getElementById('btnNavDrawerOpenVip');
+    const btnVipIgLink = document.getElementById('btnVipIgLink');
+    const vipCodeInput = document.getElementById('vipCodeInput');
+    const btnVerifyVipCode = document.getElementById('btnVerifyVipCode');
+    const vipVerifyStatusMsg = document.getElementById('vipVerifyStatusMsg');
+    const vipActiveActionsRow = document.getElementById('vipActiveActionsRow');
+    const btnClearVipCode = document.getElementById('btnClearVipCode');
+    const btnCloseVipModal = document.getElementById('btnCloseVipModal');
+    const btnAlertEnterVip = document.getElementById('btnAlertEnterVip');
+
+    function renderVipLiveCard() {
+        const isVip = Boolean(activeVipCode && activeVipInfo);
+        if (vipLiveStatusCard) vipLiveStatusCard.classList.toggle('hidden', !isVip);
+        if (vipModalPerksList) vipModalPerksList.classList.toggle('hidden', isVip);
+        if (vipPlansBox) vipPlansBox.classList.toggle('hidden', isVip);
+        if (vipPromoBuyBox) vipPromoBuyBox.classList.toggle('hidden', isVip);
+        if (vipUpgradeTitleText) {
+            vipUpgradeTitleText.textContent = isVip ? 'VIP 會員狀態與即時額度' : '升級 VIP 會員專屬特權';
+        }
+        if (!isVip) return;
+
+        const info = activeVipInfo;
+        if (vipLiveCodeBadge) vipLiveCodeBadge.textContent = info.code || activeVipCode;
+        if (vipLiveTodayRemain) {
+            const dailyLimit = (info.daily_limit !== undefined && info.daily_limit !== null) ? info.daily_limit : 10;
+            if (dailyLimit === 0) {
+                vipLiveTodayRemain.textContent = `不限（今日已用 ${info.today_used || 0} 次）`;
+            } else {
+                const remain = (info.today_remaining !== undefined && info.today_remaining !== null)
+                    ? info.today_remaining
+                    : dailyLimit;
+                vipLiveTodayRemain.textContent = `${remain} / ${dailyLimit} 次`;
+            }
+        }
+        if (vipLiveCreatedAt) {
+            vipLiveCreatedAt.textContent = info.created_str || '--';
+        }
+        if (vipLiveExpires) {
+            if (!info.expires_at || info.expires_at === 0) {
+                vipLiveExpires.textContent = '永久有效';
+            } else {
+                const daysStr = (info.remaining_days !== undefined && info.remaining_days !== null)
+                    ? `（剩 ${info.remaining_days} 天）`
+                    : '';
+                vipLiveExpires.textContent = `${info.expires_str || ''}${daysStr}`;
+            }
+        }
+        if (vipLiveTotalUses) {
+            const used = info.total_used || 0;
+            if (info.max_total_uses && info.max_total_uses > 0) {
+                vipLiveTotalUses.textContent = `剩 ${info.total_remaining} / ${info.max_total_uses} 次`;
+            } else {
+                vipLiveTotalUses.textContent = `已用 ${used} 次（不限）`;
+            }
+        }
+        if (vipLiveBoundCount) {
+            const bound = info.bound_count || 0;
+            vipLiveBoundCount.textContent = (info.max_inquiries && info.max_inquiries > 0)
+                ? `${bound} / ${info.max_inquiries} 個`
+                : `${bound} 個（不限）`;
+        }
+    }
+
+    function updateVipUiState() {
+        const isVip = Boolean(activeVipCode);
+        if (headerVipBtn) headerVipBtn.classList.toggle('is-vip-active', isVip);
+        if (headerVipBtnText) headerVipBtnText.textContent = isVip ? 'VIP 已啟用' : '升級 VIP';
+        if (vipTopBanner) vipTopBanner.classList.toggle('hidden', isVip);
+        if (vipBannerTitle) {
+            vipBannerTitle.textContent = isVip && activeVipInfo
+                ? `VIP 會員已啟用（每日上限 ${activeVipInfo.daily_limit || 10} 次，期限：${activeVipInfo.expires_str || '有效'}）`
+                : '升級 VIP 會員，解鎖完整權限';
+        }
+        if (btnOpenVipFromBanner) {
+            btnOpenVipFromBanner.textContent = isVip ? '管理 VIP 序號' : '升級 VIP / 輸入 VIP 序號';
+        }
+        if (loginVipActiveBadge) {
+            loginVipActiveBadge.classList.toggle('hidden', !isVip);
+            if (loginVipActiveText && isVip && activeVipInfo) {
+                const hasTotal = activeVipInfo.max_total_uses > 0 && activeVipInfo.total_remaining !== undefined && activeVipInfo.total_remaining !== null;
+                const hasDaily = activeVipInfo.daily_limit > 0 && activeVipInfo.today_remaining !== undefined && activeVipInfo.today_remaining !== null;
+                let remainText = '不限次數';
+                if (hasTotal && hasDaily) {
+                    remainText = `剩餘 ${Math.min(activeVipInfo.today_remaining, activeVipInfo.total_remaining)} 次`;
+                } else if (hasTotal) {
+                    remainText = `剩餘 ${activeVipInfo.total_remaining} 次`;
+                } else if (hasDaily) {
+                    remainText = `剩餘 ${activeVipInfo.today_remaining} 次`;
+                } else if (activeVipInfo.daily_limit > 0) {
+                    remainText = `剩餘 ${activeVipInfo.daily_limit} 次`;
+                }
+                loginVipActiveText.textContent = `VIP 已啟用（${remainText}）`;
+            }
+        }
+        if (vipActiveActionsRow) {
+            vipActiveActionsRow.classList.toggle('hidden', !isVip);
+        }
+        renderVipLiveCard();
+        if (cachedSystemStatus && typeof applyFeatureModuleStatus === 'function') {
+            applyFeatureModuleStatus(cachedSystemStatus);
+        }
+    }
+
+    function openVipModal(focusInput = false) {
+        if (!vipUpgradeModal) return;
+        if (btnVipIgLink && cachedSystemStatus && cachedSystemStatus.vip_ig_url) {
+            btnVipIgLink.href = cachedSystemStatus.vip_ig_url;
+        }
+        if (vipCodeInput && activeVipCode) {
+            vipCodeInput.value = activeVipCode;
+        }
+        renderVipLiveCard();
+        if (vipVerifyStatusMsg) {
+            if (activeVipCode && activeVipInfo) {
+                vipVerifyStatusMsg.style.color = '#059669';
+                vipVerifyStatusMsg.textContent = '已即時同步最新剩餘次數與有效期限';
+            } else {
+                vipVerifyStatusMsg.textContent = '';
+            }
+        }
+        vipUpgradeModal.classList.remove('hidden');
+        if (activeVipCode) {
+            verifyAndActivateVipCode(activeVipCode, true);
+        }
+        if (focusInput && vipCodeInput) {
+            setTimeout(() => vipCodeInput.focus(), 60);
+        }
+    }
+
+    function closeVipModal() {
+        if (vipUpgradeModal) vipUpgradeModal.classList.add('hidden');
+    }
+
+    async function verifyAndActivateVipCode(rawCode, silent = false) {
+        const clean = (rawCode || '').trim().toUpperCase();
+        if (!clean) {
+            if (!silent && vipVerifyStatusMsg) {
+                vipVerifyStatusMsg.style.color = '#DC2626';
+                vipVerifyStatusMsg.textContent = '請輸入 VIP 序號';
+            }
+            return false;
+        }
+        try {
+            const res = await fetch('/api/vip/verify', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ vip_code: clean })
+            });
+            const data = await res.json().catch(() => ({}));
+            if (!res.ok) {
+                if (silent) {
+                    activeVipCode = '';
+                    activeVipInfo = null;
+                    sessionStorage.removeItem('bc_vip_code');
+                    sessionStorage.removeItem('bc_vip_info');
+                    updateVipUiState();
+                } else if (vipVerifyStatusMsg) {
+                    vipVerifyStatusMsg.style.color = '#DC2626';
+                    vipVerifyStatusMsg.textContent = '❌ ' + (data.detail || '序號無效或已過期');
+                }
+                return false;
+            }
+            activeVipCode = data.vip.code;
+            activeVipInfo = data.vip;
+            sessionStorage.setItem('bc_vip_code', activeVipCode);
+            sessionStorage.setItem('bc_vip_info', JSON.stringify(activeVipInfo));
+            updateVipUiState();
+            if (!silent) {
+                if (vipVerifyStatusMsg) {
+                    vipVerifyStatusMsg.style.color = '#059669';
+                    vipVerifyStatusMsg.textContent = `✅ 驗證成功！每日上限 ${activeVipInfo.daily_limit} 次（有效期限：${activeVipInfo.expires_str}）`;
+                }
+                showNotification('VIP 序號已啟用！已解鎖進階功能與維護通行權限', 'success');
+            }
+            return true;
+        } catch (err) {
+            if (!silent && vipVerifyStatusMsg) {
+                vipVerifyStatusMsg.style.color = '#DC2626';
+                vipVerifyStatusMsg.textContent = '❌ 網路連線失敗，請稍後再試';
+            }
+            return false;
+        }
+    }
+
+    if (headerVipBtn) headerVipBtn.addEventListener('click', () => openVipModal(false));
+    if (btnOpenVipFromBanner) btnOpenVipFromBanner.addEventListener('click', () => openVipModal(false));
+    if (btnCloseVipModal) btnCloseVipModal.addEventListener('click', closeVipModal);
+    if (vipUpgradeModal) {
+        vipUpgradeModal.addEventListener('click', (e) => {
+            if (e.target === vipUpgradeModal) closeVipModal();
+        });
+    }
+    if (btnVerifyVipCode) {
+        btnVerifyVipCode.addEventListener('click', () => {
+            verifyAndActivateVipCode(vipCodeInput ? vipCodeInput.value : '');
+        });
+    }
+    if (vipCodeInput) {
+        vipCodeInput.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter') {
+                e.preventDefault();
+                verifyAndActivateVipCode(vipCodeInput.value);
+            }
+        });
+    }
+    if (btnClearVipCode) {
+        btnClearVipCode.addEventListener('click', () => {
+            activeVipCode = '';
+            activeVipInfo = null;
+            sessionStorage.removeItem('bc_vip_code');
+            sessionStorage.removeItem('bc_vip_info');
+            if (vipCodeInput) vipCodeInput.value = '';
+            if (vipVerifyStatusMsg) {
+                vipVerifyStatusMsg.style.color = '#6B7280';
+                vipVerifyStatusMsg.textContent = '已登出 VIP 會員';
+            }
+            updateVipUiState();
+        });
+    }
+    if (btnAlertEnterVip) {
+        btnAlertEnterVip.addEventListener('click', () => {
+            closeSystemAlert();
+            openVipModal(true);
+        });
+    }
+    if (btnNavDrawerOpenVip) {
+        btnNavDrawerOpenVip.addEventListener('click', () => {
+            if (typeof closeNavDrawer === 'function') closeNavDrawer();
+            openVipModal(false);
+        });
+    }
+
+    function showSystemAlert(title, message, isWarning = false, showVipBypass = false) {
         if (!systemAlertModal) {
             alert((title ? title + '\n\n' : '') + message);
             return;
@@ -90,6 +356,9 @@ document.addEventListener('DOMContentLoaded', () => {
         if (systemAlertMessage) systemAlertMessage.textContent = message || '';
         if (systemAlertIndicator) {
             systemAlertIndicator.style.backgroundColor = isWarning ? '#E74C3C' : '#E67E22';
+        }
+        if (btnAlertEnterVip) {
+            btnAlertEnterVip.classList.toggle('hidden', !showVipBypass || Boolean(activeVipCode));
         }
         systemAlertModal.classList.remove('hidden');
     }
@@ -107,9 +376,12 @@ document.addEventListener('DOMContentLoaded', () => {
         });
     }
 
-    let cachedSystemStatus = null;
-    let systemStatusPromise = null;
-    let welcomePopupShown = false;
+    let cachedSystemStatusRefReady = true;
+    if (activeVipCode) {
+        verifyAndActivateVipCode(activeVipCode, true);
+    } else {
+        updateVipUiState();
+    }
 
     function maybeShowWelcomePopup(system) {
         if (welcomePopupShown || !system) return;
@@ -238,15 +510,14 @@ document.addEventListener('DOMContentLoaded', () => {
         btn.addEventListener('click', () => {
             const target = btn.dataset.tab;
 
-            // 檢查模組是否遭後台關閉
-            if (target === 'items' && cachedSystemStatus && cachedSystemStatus.enable_item_mod === false) {
+            // 檢查模組是否遭後台關閉（非 VIP 時進階功能顯示升級 VIP 彈窗）
+            if (target === 'items' && !activeVipCode && cachedSystemStatus && cachedSystemStatus.enable_item_mod === false) {
                 const msg = cachedSystemStatus.item_mod_disabled_message || '道具修改功能維護中，暫停開放。';
                 showSystemAlert('功能暫停開放', msg, true);
                 return;
             }
-            if (target === 'advanced' && cachedSystemStatus && cachedSystemStatus.enable_advanced_mod === false) {
-                const msg = cachedSystemStatus.advanced_mod_disabled_message || '進階功能維護中，暫停開放。';
-                showSystemAlert('功能暫停開放', msg, true);
+            if (target === 'advanced' && !activeVipCode && cachedSystemStatus && cachedSystemStatus.enable_advanced_mod === false) {
+                openVipModal(false);
                 return;
             }
 
@@ -285,19 +556,152 @@ document.addEventListener('DOMContentLoaded', () => {
         talent_orbs: 998
     };
 
+    const DEFAULT_ADVANCED_FEATURE_TOGGLES = {
+        catfood: true,
+        xp: true,
+        np: true,
+        leadership: true,
+        normal_tickets: true,
+        rare_tickets: true,
+        platinum_tickets: true,
+        platinum_shards: true,
+        legend_tickets: true,
+        battle_items: true,
+        catamins: true,
+        catseyes: true,
+        catfruit: true,
+        base_materials: true,
+        talent_orbs: true,
+        clear_tutorial: true,
+        clear_world: true,
+        clear_future: true,
+        clear_cosmos: true,
+        clear_aku: true,
+        max_treasures_world: true,
+        max_treasures_future: true,
+        max_treasures_cosmos: true,
+        unlock_medals: true,
+        unlock_all_cats: true,
+        max_level: true,
+        true_form: true,
+        fourth_form: true,
+        max_talents: true,
+        cats_batch: true,
+        max_gamatoto: true,
+        best_members: true,
+        labyrinth_medals: true,
+        play_time: true,
+        gold_pass_renewal: true
+    };
+
+    function getActiveAdvancedFeatureToggles(sys) {
+        return Object.assign({}, DEFAULT_ADVANCED_FEATURE_TOGGLES, (sys && sys.advanced_feature_toggles) || {});
+    }
+
+    function isAdvFeatureEnabled(key) {
+        const toggles = getActiveAdvancedFeatureToggles(cachedSystemStatus);
+        return toggles[key] !== false;
+    }
+
+    function applyAdvancedFeatureToggles(rawToggles) {
+        const toggles = Object.assign({}, DEFAULT_ADVANCED_FEATURE_TOGGLES, rawToggles || {});
+        const advRoot = document.getElementById('advanced');
+        if (!advRoot) return;
+
+        Object.keys(DEFAULT_ADVANCED_FEATURE_TOGGLES).forEach(key => {
+            const enabled = toggles[key] !== false;
+            advRoot.querySelectorAll(`[data-adv-feature="${key}"]`).forEach(el => {
+                el.classList.toggle('hidden', !enabled);
+            });
+        });
+
+        // 若整個分類卡片底下所有細項都已隱藏，自動隱藏該分類卡片
+        advRoot.querySelectorAll('.adv-card').forEach(card => {
+            if (card.hasAttribute('data-adv-feature')) return;
+            const childItems = card.querySelectorAll('[data-adv-feature]');
+            if (childItems.length === 0) return;
+            const anyVisible = Array.from(childItems).some(item => !item.classList.contains('hidden'));
+            card.classList.toggle('hidden', !anyVisible);
+        });
+    }
+
     function getActiveItemLimits(sys) {
         return Object.assign({}, DEFAULT_ITEM_LIMITS, (sys && sys.item_limits) || {});
     }
 
+    function updateAddPreviews() {
+        const snap = window.lastSaveData || {};
+        const vipCaps = (cachedSystemStatus && cachedSystemStatus.vip_item_limits) ? cachedSystemStatus.vip_item_limits : {
+            xp: 99999999,
+            normal_tickets: 999,
+            rare_tickets: 299
+        };
+        const items = [
+            ['xpAdd', 'xp', 'previewXp', 'safeCapXp'],
+            ['normalTicketsAdd', 'normal_tickets', 'previewNormalTickets', 'safeCapNormalTickets'],
+            ['rareTicketsAdd', 'rare_tickets', 'previewRareTickets', 'safeCapRareTickets']
+        ];
+        items.forEach(([addId, key, previewId, safeCapId]) => {
+            const addEl = document.getElementById(addId);
+            const prevEl = document.getElementById(previewId);
+            const safeCapEl = document.getElementById(safeCapId);
+            const baseSafeCap = Number(vipCaps[key] || 0);
+            if (safeCapEl && baseSafeCap > 0) {
+                safeCapEl.textContent = `安全上限: ${baseSafeCap.toLocaleString()}`;
+            }
+            if (!addEl || !prevEl) return;
+            const cur = Math.max(0, parseInt(snap[key], 10) || 0);
+            const addVal = Math.max(0, parseInt(addEl.value, 10) || 0);
+            const safeCap = Math.max(baseSafeCap, cur);
+            const rawNext = cur + addVal;
+            const nextVal = Math.min(safeCap, rawNext);
+            if (rawNext > baseSafeCap && baseSafeCap > 0) {
+                prevEl.style.color = '#D97706';
+                prevEl.textContent = `修改後總數: ${nextVal.toLocaleString()}（超過安全上限，已調回 ${safeCap.toLocaleString()}）`;
+            } else {
+                prevEl.style.color = '#059669';
+                prevEl.textContent = `修改後總數: ${nextVal.toLocaleString()}`;
+            }
+        });
+    }
+
+    ['xpAdd', 'normalTicketsAdd', 'rareTicketsAdd'].forEach(id => {
+        const el = document.getElementById(id);
+        if (el) {
+            el.addEventListener('input', updateAddPreviews);
+            el.addEventListener('change', updateAddPreviews);
+        }
+    });
+    document.querySelectorAll('.btn-fill-add').forEach(btn => {
+        btn.addEventListener('click', () => {
+            const targetId = btn.dataset.target;
+            const input = document.getElementById(targetId);
+            if (!input) return;
+            const keyMap = { xpAdd: 'xp', normalTicketsAdd: 'normal_tickets', rareTicketsAdd: 'rare_tickets' };
+            const fallbackCaps = { xp: 99999999, normal_tickets: 999, rare_tickets: 299 };
+            const freeLimits = (cachedSystemStatus && cachedSystemStatus.item_limits) ? cachedSystemStatus.item_limits : fallbackCaps;
+            let maxVal = parseInt(input.max, 10);
+            if (isNaN(maxVal) || maxVal < 0) {
+                const k = keyMap[targetId];
+                maxVal = (k && freeLimits[k] !== undefined) ? parseInt(freeLimits[k], 10) : 0;
+            }
+            if (!isNaN(maxVal) && maxVal >= 0) {
+                input.value = maxVal;
+                updateAddPreviews();
+            }
+        });
+    });
+
     function applyItemLimits(sys) {
         const limits = getActiveItemLimits(sys);
+        const freeLimits = (sys && sys.item_limits) ? sys.item_limits : limits;
         const inputBindings = [
             ['catfood', 'catfood', false],
-            ['xp', 'xp', false],
+            ['advXp', 'xp', false],
             ['np', 'np', false],
             ['leadership', 'leadership', false],
-            ['normalTickets', 'normal_tickets', false],
-            ['rareTickets', 'rare_tickets', false],
+            ['advNormalTickets', 'normal_tickets', false],
+            ['advRareTickets', 'rare_tickets', false],
             ['platinumTickets', 'platinum_tickets', true],
             ['platinumShards', 'platinum_shards', false],
             ['legendTickets', 'legend_tickets', true]
@@ -318,6 +722,23 @@ document.addEventListener('DOMContentLoaded', () => {
                 }
             }
         });
+
+        const addBindings = [
+            ['xpAdd', 'xp', 'tipXpAdd'],
+            ['normalTicketsAdd', 'normal_tickets', 'tipNormalAdd'],
+            ['rareTicketsAdd', 'rare_tickets', 'tipRareAdd']
+        ];
+        addBindings.forEach(([domId, key, tipId]) => {
+            const input = document.getElementById(domId);
+            if (!input) return;
+            const addCap = freeLimits[key] !== undefined ? freeLimits[key] : limits[key];
+            input.max = addCap;
+            const tipEl = document.getElementById(tipId);
+            if (tipEl) {
+                tipEl.textContent = `單次可加上限: ${Number(addCap).toLocaleString()}`;
+            }
+        });
+        updateAddPreviews();
 
         const gridBindings = [
             ['battle-items-grid', 'battle_items', '戰鬥道具'],
@@ -349,22 +770,43 @@ document.addEventListener('DOMContentLoaded', () => {
 
     function applyFeatureModuleStatus(sys) {
         if (!sys) return;
-        applyItemLimits(sys);
+        const isVip = Boolean(activeVipCode);
+        if (isVip && sys.vip_item_limits) {
+            applyItemLimits({ item_limits: sys.vip_item_limits });
+        } else {
+            applyItemLimits(sys);
+        }
+        applyAdvancedFeatureToggles(sys.advanced_feature_toggles);
         const btnItems = document.querySelector('.dashboard-tabs .tab-btn[data-tab="items"]');
         const btnAdv = document.querySelector('.dashboard-tabs .tab-btn[data-tab="advanced"]');
+        const advVipLockBadge = document.getElementById('advVipLockBadge');
         const secItems = document.getElementById('items');
         const secAdv = document.getElementById('advanced');
 
-        const canItems = sys.enable_item_mod !== false;
-        const canAdv = sys.enable_advanced_mod !== false;
+        const canItems = (sys.enable_item_mod !== false) || isVip;
+        const canAdv = (sys.enable_advanced_mod !== false) || isVip;
 
         if (btnItems) btnItems.classList.toggle('hidden', !canItems);
-        if (btnAdv) btnAdv.classList.toggle('hidden', !canAdv);
+        // 進階功能永遠保持可見，非 VIP 且未開放時顯示上鎖 🔒 樣式
+        if (btnAdv) {
+            btnAdv.classList.remove('hidden');
+            btnAdv.classList.toggle('vip-locked', !canAdv);
+        }
+        if (advVipLockBadge) {
+            advVipLockBadge.classList.toggle('hidden', canAdv);
+        }
 
         if (!canItems && canAdv) {
             if (btnAdv && !btnAdv.classList.contains('active')) btnAdv.click();
         } else if (!canAdv && canItems) {
-            if (btnItems && !btnItems.classList.contains('active')) btnItems.click();
+            if (btnItems && !btnItems.classList.contains('active')) {
+                btnItems.click();
+            } else if (secAdv && secAdv.classList.contains('active') && secItems) {
+                secAdv.classList.add('hidden');
+                secAdv.classList.remove('active');
+                secItems.classList.remove('hidden');
+                secItems.classList.add('active');
+            }
         } else if (!canItems && !canAdv) {
             if (secItems) secItems.classList.add('hidden');
             if (secAdv) secAdv.classList.add('hidden');
@@ -506,7 +948,8 @@ document.addEventListener('DOMContentLoaded', () => {
             transfer_code: document.getElementById('transferCode').value.trim(),
             confirmation_code: document.getElementById('confCode').value.trim(),
             country_code: document.getElementById('countryCode').value,
-            game_version: document.getElementById('gameVersion').value.trim()
+            game_version: document.getElementById('gameVersion').value.trim(),
+            vip_code: activeVipCode || null
         };
 
         if (!payload.transfer_code || !payload.confirmation_code) {
@@ -517,19 +960,18 @@ document.addEventListener('DOMContentLoaded', () => {
         }
 
         try {
+            const loginHeaders = { 'Content-Type': 'application/json' };
+            if (activeVipCode) loginHeaders['X-VIP-Code'] = activeVipCode;
             const response = await fetch('/login', {
                 method: 'POST',
-                headers: { 
-                    'Content-Type': 'application/json'
-                    // 'X-Editor-Password': pwd
-                },
+                headers: loginHeaders,
                 body: JSON.stringify(payload)
             });
 
             if (response.status === 503) {
                 const errData = await response.json().catch(() => ({}));
                 const msg = errData.detail || '伺服器維護中，修改器暫停開放，請稍後再試。';
-                showSystemAlert('伺服器維護暫停開放', msg, true);
+                showSystemAlert('伺服器維護暫停開放', msg, true, true);
                 return;
             }
 
@@ -545,7 +987,10 @@ document.addEventListener('DOMContentLoaded', () => {
             if (result.status === 'success') {
                 // editorPassword = pwd;
                 sessionToken = result.session_token;
-                showNotification('存檔讀取成功！');
+                if (result.is_vip && result.vip_item_limits) {
+                    applyItemLimits({ item_limits: result.vip_item_limits });
+                }
+                showNotification(result.is_vip ? 'VIP 存檔讀取成功！' : '存檔讀取成功！');
                 if (heroSection) heroSection.classList.add('hidden');
                 loginPanel.classList.add('hidden');
                 dashboard.classList.remove('hidden');
@@ -559,18 +1004,34 @@ document.addEventListener('DOMContentLoaded', () => {
                 window.lastSaveData = JSON.parse(JSON.stringify(saveData)); // 拍攝初始快照
                 ensureGoldPassRenewalField();
 
-                // 基礎物資
+                // 基礎物資 (進階自由輸入 + 一般增量模式)
                 document.getElementById('catfood').value = saveData.catfood;
-                document.getElementById('xp').value = saveData.xp;
+                const advXpEl = document.getElementById('advXp');
+                if (advXpEl) advXpEl.value = saveData.xp;
                 document.getElementById('np').value = saveData.np || 0;
                 document.getElementById('leadership').value = saveData.leadership || 0;
 
                 // 扭蛋券
-                document.getElementById('normalTickets').value = saveData.normal_tickets;
-                document.getElementById('rareTickets').value = saveData.rare_tickets;
+                const advNormEl = document.getElementById('advNormalTickets');
+                if (advNormEl) advNormEl.value = saveData.normal_tickets;
+                const advRareEl = document.getElementById('advRareTickets');
+                if (advRareEl) advRareEl.value = saveData.rare_tickets;
                 document.getElementById('platinumTickets').value = saveData.platinum_tickets;
                 document.getElementById('legendTickets').value = saveData.legend_tickets;
                 document.getElementById('platinumShards').value = saveData.platinum_shards || 0;
+
+                // 一般增量模式欄位初始化
+                const curXpEl = document.getElementById('curXp');
+                const curNormEl = document.getElementById('curNormalTickets');
+                const curRareEl = document.getElementById('curRareTickets');
+                if (curXpEl) curXpEl.textContent = Number(saveData.xp || 0).toLocaleString();
+                if (curNormEl) curNormEl.textContent = Number(saveData.normal_tickets || 0).toLocaleString();
+                if (curRareEl) curRareEl.textContent = Number(saveData.rare_tickets || 0).toLocaleString();
+                ['xpAdd', 'normalTicketsAdd', 'rareTicketsAdd'].forEach(id => {
+                    const el = document.getElementById(id);
+                    if (el) el.value = 0;
+                });
+                updateAddPreviews();
 
                 // 其他
                 generateGrid('talent-orbs-grid', saveData.talent_orbs || [], '本能玉');
@@ -594,22 +1055,28 @@ document.addEventListener('DOMContentLoaded', () => {
 
                 document.getElementById('inquiryCodeDisplay').textContent = `ID: ${saveData.inquiry_code || 'N/A'}`;
                 const banBadge = document.getElementById('banStatusBadge');
-                banBadge.style.display = 'inline-flex';
-                if (saveData.banned) {
-                    banBadge.style.color = '#991B1B';
-                    banBadge.style.background = '#FDEDEC';
-                    banBadge.style.border = '2px solid #E74C3C';
-                    banBadge.textContent = '帳號已有封號標記 (本次儲存將自動為您解除)';
-                } else if (saveData.show_ban_message) {
-                    banBadge.style.color = '#B7791F';
-                    banBadge.style.background = '#FEF9E7';
-                    banBadge.style.border = '2px solid #F39C12';
-                    banBadge.textContent = '帳號顯示封鎖警告 (Warning)';
-                } else {
-                    banBadge.style.color = '#1B5E20';
-                    banBadge.style.background = '#E8F8F0';
-                    banBadge.style.border = '2px solid #2ECC71';
-                    banBadge.textContent = '帳號狀態安全 (無異常標記)';
+                if (banBadge) {
+                    if (!activeVipCode && !result.is_vip) {
+                        banBadge.style.display = 'none';
+                    } else {
+                        banBadge.style.display = 'inline-flex';
+                        if (saveData.banned) {
+                            banBadge.style.color = '#991B1B';
+                            banBadge.style.background = '#FDEDEC';
+                            banBadge.style.border = '2px solid #E74C3C';
+                            banBadge.textContent = '帳號已有封號標記 (本次儲存將自動為您解除)';
+                        } else if (saveData.show_ban_message) {
+                            banBadge.style.color = '#B7791F';
+                            banBadge.style.background = '#FEF9E7';
+                            banBadge.style.border = '2px solid #F39C12';
+                            banBadge.textContent = '帳號顯示封鎖警告 (Warning)';
+                        } else {
+                            banBadge.style.color = '#1B5E20';
+                            banBadge.style.background = '#E8F8F0';
+                            banBadge.style.border = '2px solid #2ECC71';
+                            banBadge.textContent = '帳號狀態安全 (無異常標記)';
+                        }
+                    }
                 }
 
                 if (saveData.tutorial_auto_skipped) {
@@ -651,20 +1118,41 @@ document.addEventListener('DOMContentLoaded', () => {
             // 核心：比對差異 (Dirty Check)
             const updates = {};
             const itemIds = [
-                ['catfood', 'catfood'], ['xp', 'xp'], ['np', 'np'],
-                ['leadership', 'leadership'], ['normalTickets', 'normal_tickets'],
-                ['rareTickets', 'rare_tickets'], ['platinumTickets', 'platinum_tickets'],
+                ['catfood', 'catfood'], ['advXp', 'xp'], ['np', 'np'],
+                ['leadership', 'leadership'], ['advNormalTickets', 'normal_tickets'],
+                ['advRareTickets', 'rare_tickets'], ['platinumTickets', 'platinum_tickets'],
                 ['legendTickets', 'legend_tickets'], ['platinumShards', 'platinum_shards'],
                 ['playTime', 'play_time'], ['goldPassRenewalTimes', 'gold_pass_renewal_times']
             ];
 
-            // 1. 比對基礎數值 (增加安全檢查)
+            // 1. 比對基礎數值 (增加安全檢查，並依進階功能開關過濾)
+            const itemToggleMap = {
+                gold_pass_renewal_times: 'gold_pass_renewal'
+            };
             itemIds.forEach(([domId, saveKey]) => {
+                const toggleKey = itemToggleMap[saveKey] || saveKey;
+                if (!isAdvFeatureEnabled(toggleKey)) return;
                 const el = document.getElementById(domId);
                 if (el) {
                     const val = parseInt(el.value) || 0;
                     if (val !== window.lastSaveData[saveKey]) {
                         updates[saveKey] = val;
+                    }
+                }
+            });
+
+            // 1.5 一般增量修改 (若進階自由輸入未改動，則套用本次增加量)
+            const addMappings = [
+                ['xpAdd', 'xp', 'xp_add'],
+                ['normalTicketsAdd', 'normal_tickets', 'normal_tickets_add'],
+                ['rareTicketsAdd', 'rare_tickets', 'rare_tickets_add']
+            ];
+            addMappings.forEach(([domId, absKey, addKey]) => {
+                const el = document.getElementById(domId);
+                if (el && updates[absKey] === undefined) {
+                    const addVal = Math.max(0, parseInt(el.value) || 0);
+                    if (addVal > 0) {
+                        updates[addKey] = addVal;
                     }
                 }
             });
@@ -680,6 +1168,7 @@ document.addEventListener('DOMContentLoaded', () => {
             };
 
             for (const [key, selector] of Object.entries(listGrids)) {
+                if (!isAdvFeatureEnabled(key)) continue;
                 const currentList = getListValues(selector);
                 const originalList = window.lastSaveData[key] || [];
                 if (JSON.stringify(currentList) !== JSON.stringify(originalList)) {
@@ -688,34 +1177,36 @@ document.addEventListener('DOMContentLoaded', () => {
             }
 
             // 3. 比對本能珠 (字典)
-            const currentOrbs = getListMap('.本能玉-input');
-            const originalOrbs = {};
-            (window.lastSaveData.talent_orbs || []).forEach(o => originalOrbs[o.id] = o.amount);
-            if (JSON.stringify(currentOrbs) !== JSON.stringify(originalOrbs)) {
-                updates.talent_orbs = currentOrbs;
+            if (isAdvFeatureEnabled('talent_orbs')) {
+                const currentOrbs = getListMap('.本能玉-input');
+                const originalOrbs = {};
+                (window.lastSaveData.talent_orbs || []).forEach(o => originalOrbs[o.id] = o.amount);
+                if (JSON.stringify(currentOrbs) !== JSON.stringify(originalOrbs)) {
+                    updates.talent_orbs = currentOrbs;
+                }
             }
 
             const payload = {
                 items: updates,
                 stages: {
-                    clear_tutorial: document.getElementById('clearTutorial')?.checked || false,
-                    clear_world: document.getElementById('clearWorld')?.checked || false,
-                    clear_future: document.getElementById('clearFuture')?.checked || false,
-                    clear_cosmos: document.getElementById('clearCosmos')?.checked || false,
-                    clear_aku: document.getElementById('clearAku')?.checked || false,
-                    max_treasures_world: document.getElementById('advMaxTreasuresWorld')?.checked || false,
-                    max_treasures_future: document.getElementById('advMaxTreasuresFuture')?.checked || false,
-                    max_treasures_cosmos: document.getElementById('advMaxTreasuresCosmos')?.checked || false,
-                    unlock_medals: document.getElementById('advUnlockMedals')?.checked || false
+                    clear_tutorial: isAdvFeatureEnabled('clear_tutorial') && Boolean(document.getElementById('clearTutorial')?.checked),
+                    clear_world: isAdvFeatureEnabled('clear_world') && Boolean(document.getElementById('clearWorld')?.checked),
+                    clear_future: isAdvFeatureEnabled('clear_future') && Boolean(document.getElementById('clearFuture')?.checked),
+                    clear_cosmos: isAdvFeatureEnabled('clear_cosmos') && Boolean(document.getElementById('clearCosmos')?.checked),
+                    clear_aku: isAdvFeatureEnabled('clear_aku') && Boolean(document.getElementById('clearAku')?.checked),
+                    max_treasures_world: isAdvFeatureEnabled('max_treasures_world') && Boolean(document.getElementById('advMaxTreasuresWorld')?.checked),
+                    max_treasures_future: isAdvFeatureEnabled('max_treasures_future') && Boolean(document.getElementById('advMaxTreasuresFuture')?.checked),
+                    max_treasures_cosmos: isAdvFeatureEnabled('max_treasures_cosmos') && Boolean(document.getElementById('advMaxTreasuresCosmos')?.checked),
+                    unlock_medals: isAdvFeatureEnabled('unlock_medals') && Boolean(document.getElementById('advUnlockMedals')?.checked)
                 },
                 advanced: {
                     cats: {
-                        unlock_all: document.getElementById('advUnlockAll')?.checked || false,
-                        max_level: document.getElementById('advMaxLevel')?.checked || false,
-                        true_form: document.getElementById('advTrueForm')?.checked || false,
-                        fourth_form: document.getElementById('advFourthForm')?.checked || false,
-                        max_talents: document.getElementById('advMaxTalents')?.checked || false,
-                        unlock_cat_ids: document.getElementById('advUnlockSingleCat')?.checked ?
+                        unlock_all: isAdvFeatureEnabled('unlock_all_cats') && Boolean(document.getElementById('advUnlockAll')?.checked),
+                        max_level: isAdvFeatureEnabled('max_level') && Boolean(document.getElementById('advMaxLevel')?.checked),
+                        true_form: isAdvFeatureEnabled('true_form') && Boolean(document.getElementById('advTrueForm')?.checked),
+                        fourth_form: isAdvFeatureEnabled('fourth_form') && Boolean(document.getElementById('advFourthForm')?.checked),
+                        max_talents: isAdvFeatureEnabled('max_talents') && Boolean(document.getElementById('advMaxTalents')?.checked),
+                        unlock_cat_ids: (isAdvFeatureEnabled('cats_batch') && document.getElementById('advUnlockSingleCat')?.checked) ?
                             Array.from(document.querySelectorAll('.cat-unlock-input'))
                                 .map(input => input.value.trim())
                                 .filter(val => val !== '') : null
@@ -724,8 +1215,8 @@ document.addEventListener('DOMContentLoaded', () => {
                         max_all_tech: document.getElementById('advMaxTech')?.checked || false
                     },
                     progress: {
-                        max_gamatoto: document.getElementById('advMaxGamatoto')?.checked || false,
-                        best_gamatoto_members: document.getElementById('advBestMembers')?.checked || false,
+                        max_gamatoto: isAdvFeatureEnabled('max_gamatoto') && Boolean(document.getElementById('advMaxGamatoto')?.checked),
+                        best_gamatoto_members: isAdvFeatureEnabled('best_members') && Boolean(document.getElementById('advBestMembers')?.checked),
                     },
                 }
             };
@@ -1335,10 +1826,12 @@ document.addEventListener('DOMContentLoaded', () => {
     const tabBtnCarousel = document.getElementById('tabBtnCarousel');
     const tabBtnNews = document.getElementById('tabBtnNews');
     const tabBtnSystemSettings = document.getElementById('tabBtnSystemSettings');
+    const tabBtnVip = document.getElementById('tabBtnVip');
     const adminHistoryView = document.getElementById('admin-history-view');
     const adminCarouselView = document.getElementById('admin-carousel-view');
     const adminNewsView = document.getElementById('admin-news-view');
     const adminSettingsView = document.getElementById('admin-settings-view');
+    const adminVipView = document.getElementById('admin-vip-view');
     const carouselSlidesEditor = document.getElementById('carousel-slides-editor');
     const btnAddCarouselSlide = document.getElementById('btnAddCarouselSlide');
     const btnResetCarousel = document.getElementById('btnResetCarousel');
@@ -1353,11 +1846,13 @@ document.addEventListener('DOMContentLoaded', () => {
         if (tabBtnCarousel) tabBtnCarousel.classList.toggle('active', activeTab === 'carousel');
         if (tabBtnNews) tabBtnNews.classList.toggle('active', activeTab === 'news');
         if (tabBtnSystemSettings) tabBtnSystemSettings.classList.toggle('active', activeTab === 'settings');
+        if (tabBtnVip) tabBtnVip.classList.toggle('active', activeTab === 'vip');
 
         if (adminHistoryView) adminHistoryView.classList.toggle('hidden', activeTab !== 'history');
         if (adminCarouselView) adminCarouselView.classList.toggle('hidden', activeTab !== 'carousel');
         if (adminNewsView) adminNewsView.classList.toggle('hidden', activeTab !== 'news');
         if (adminSettingsView) adminSettingsView.classList.toggle('hidden', activeTab !== 'settings');
+        if (adminVipView) adminVipView.classList.toggle('hidden', activeTab !== 'vip');
     }
 
     if (tabBtnHistory) {
@@ -1382,6 +1877,12 @@ document.addEventListener('DOMContentLoaded', () => {
         tabBtnSystemSettings.addEventListener('click', () => {
             switchAdminTab('settings');
             loadAdminSystemSettings();
+        });
+    }
+    if (tabBtnVip) {
+        tabBtnVip.addEventListener('click', () => {
+            switchAdminTab('vip');
+            loadAdminVipCodes();
         });
     }
 
@@ -2009,6 +2510,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const adminWelcomePopupEnabled = document.getElementById('adminWelcomePopupEnabled');
     const adminWelcomePopupTitle = document.getElementById('adminWelcomePopupTitle');
     const adminWelcomePopupMessage = document.getElementById('adminWelcomePopupMessage');
+    const adminVipIgUrl = document.getElementById('adminVipIgUrl');
     const btnResetItemLimits = document.getElementById('btnResetItemLimits');
     const btnSaveSystemSettings = document.getElementById('btnSaveSystemSettings');
 
@@ -2034,10 +2536,82 @@ document.addEventListener('DOMContentLoaded', () => {
         return limits;
     }
 
+    function populateAdminVipItemLimits(vipItemLimits) {
+        const limits = Object.assign({}, DEFAULT_ITEM_LIMITS, vipItemLimits || {});
+        Object.keys(DEFAULT_ITEM_LIMITS).forEach(key => {
+            const el = document.getElementById(`adminVipLimit_${key}`);
+            if (el) el.value = limits[key];
+        });
+    }
+
+    function collectAdminVipItemLimits() {
+        const limits = {};
+        Object.keys(DEFAULT_ITEM_LIMITS).forEach(key => {
+            const el = document.getElementById(`adminVipLimit_${key}`);
+            if (el) {
+                const parsed = parseInt(el.value, 10);
+                limits[key] = isNaN(parsed) ? DEFAULT_ITEM_LIMITS[key] : Math.max(0, parsed);
+            } else {
+                limits[key] = DEFAULT_ITEM_LIMITS[key];
+            }
+        });
+        return limits;
+    }
+
     if (btnResetItemLimits) {
         btnResetItemLimits.addEventListener('click', () => {
             populateAdminItemLimits(DEFAULT_ITEM_LIMITS);
-            showNotification('已恢復預設上限數值（請點擊「儲存系統設定」以套用）', 'info');
+            showNotification('已恢復一般預設上限數值（請點擊「儲存系統設定」以套用）', 'info');
+        });
+    }
+    const btnResetVipItemLimits = document.getElementById('btnResetVipItemLimits');
+    if (btnResetVipItemLimits) {
+        btnResetVipItemLimits.addEventListener('click', () => {
+            populateAdminVipItemLimits(DEFAULT_ITEM_LIMITS);
+            showNotification('已恢復 VIP 預設上限數值（請點擊「儲存系統設定」以套用）', 'info');
+        });
+    }
+
+    function populateAdminAdvancedFeatureToggles(rawToggles) {
+        const toggles = Object.assign({}, DEFAULT_ADVANCED_FEATURE_TOGGLES, rawToggles || {});
+        Object.keys(DEFAULT_ADVANCED_FEATURE_TOGGLES).forEach(key => {
+            const el = document.getElementById(`adminAdvToggle_${key}`);
+            if (el) el.checked = toggles[key] !== false;
+        });
+    }
+
+    function collectAdminAdvancedFeatureToggles() {
+        const toggles = {};
+        Object.keys(DEFAULT_ADVANCED_FEATURE_TOGGLES).forEach(key => {
+            const el = document.getElementById(`adminAdvToggle_${key}`);
+            toggles[key] = el ? Boolean(el.checked) : DEFAULT_ADVANCED_FEATURE_TOGGLES[key];
+        });
+        return toggles;
+    }
+
+    const btnEnableAllAdvFeatures = document.getElementById('btnEnableAllAdvFeatures');
+    const btnDisableAllAdvFeatures = document.getElementById('btnDisableAllAdvFeatures');
+    const btnResetAdvFeatures = document.getElementById('btnResetAdvFeatures');
+    if (btnEnableAllAdvFeatures) {
+        btnEnableAllAdvFeatures.addEventListener('click', () => {
+            const allOn = {};
+            Object.keys(DEFAULT_ADVANCED_FEATURE_TOGGLES).forEach(k => { allOn[k] = true; });
+            populateAdminAdvancedFeatureToggles(allOn);
+            showNotification('已全部勾選進階功能細項（請點擊「儲存系統設定」以套用）', 'info');
+        });
+    }
+    if (btnDisableAllAdvFeatures) {
+        btnDisableAllAdvFeatures.addEventListener('click', () => {
+            const allOff = {};
+            Object.keys(DEFAULT_ADVANCED_FEATURE_TOGGLES).forEach(k => { allOff[k] = false; });
+            populateAdminAdvancedFeatureToggles(allOff);
+            showNotification('已全部取消勾選進階功能細項（請點擊「儲存系統設定」以套用）', 'info');
+        });
+    }
+    if (btnResetAdvFeatures) {
+        btnResetAdvFeatures.addEventListener('click', () => {
+            populateAdminAdvancedFeatureToggles(DEFAULT_ADVANCED_FEATURE_TOGGLES);
+            showNotification('已恢復進階功能細項預設開關（請點擊「儲存系統設定」以套用）', 'info');
         });
     }
     const btnResetDailyLimits = document.getElementById('btnResetDailyLimits');
@@ -2117,7 +2691,12 @@ document.addEventListener('DOMContentLoaded', () => {
             if (adminWelcomePopupMessage) {
                 adminWelcomePopupMessage.value = s.welcome_popup_message || '';
             }
+            if (adminVipIgUrl) {
+                adminVipIgUrl.value = s.vip_ig_url || 'https://www.instagram.com/meom.9423966';
+            }
             populateAdminItemLimits(s.item_limits);
+            populateAdminVipItemLimits(s.vip_item_limits);
+            populateAdminAdvancedFeatureToggles(s.advanced_feature_toggles);
 
             renderTodayUsageTable(data.today_usage || []);
         } catch (err) {
@@ -2181,7 +2760,10 @@ document.addEventListener('DOMContentLoaded', () => {
                     welcome_popup_enabled: adminWelcomePopupEnabled ? adminWelcomePopupEnabled.checked : false,
                     welcome_popup_title: adminWelcomePopupTitle ? adminWelcomePopupTitle.value.trim() : '公告通知',
                     welcome_popup_message: adminWelcomePopupMessage ? adminWelcomePopupMessage.value.trim() : '',
-                    item_limits: collectAdminItemLimits()
+                    vip_ig_url: adminVipIgUrl ? adminVipIgUrl.value.trim() : '',
+                    item_limits: collectAdminItemLimits(),
+                    vip_item_limits: collectAdminVipItemLimits(),
+                    advanced_feature_toggles: collectAdminAdvancedFeatureToggles()
                 };
                 const res = await fetch('/admin/system/settings', {
                     method: 'POST',
@@ -2232,6 +2814,199 @@ document.addEventListener('DOMContentLoaded', () => {
 
     if (btnRefreshDailyUsage) {
         btnRefreshDailyUsage.addEventListener('click', loadAdminSystemSettings);
+    }
+
+    // --- 後台 VIP 序號生成與管理 (Admin VIP Manager) ---
+    const adminVipValidDays = document.getElementById('adminVipValidDays');
+    const adminVipDailyLimit = document.getElementById('adminVipDailyLimit');
+    const adminVipMaxTotal = document.getElementById('adminVipMaxTotal');
+    const adminVipMaxInquiries = document.getElementById('adminVipMaxInquiries');
+    const adminVipNote = document.getElementById('adminVipNote');
+    const btnGenerateVipCode = document.getElementById('btnGenerateVipCode');
+    const adminVipGeneratedBox = document.getElementById('adminVipGeneratedBox');
+    const adminVipGeneratedText = document.getElementById('adminVipGeneratedText');
+    const btnCopyGeneratedVip = document.getElementById('btnCopyGeneratedVip');
+    const btnRefreshVipCodes = document.getElementById('btnRefreshVipCodes');
+    const adminVipTableBody = document.getElementById('adminVipTableBody');
+
+    async function loadAdminVipCodes() {
+        if (!adminVipTableBody) return;
+        adminVipTableBody.innerHTML = '<tr><td colspan="7" style="text-align: center; color: var(--muted); padding: 16px;">載入中...</td></tr>';
+        try {
+            const res = await fetch('/admin/vip/codes', {
+                headers: { 'X-Admin-Password': getAdminPassword() }
+            });
+            if (!res.ok) throw new Error('載入失敗');
+            const data = await res.json();
+            renderAdminVipTable(data.codes || []);
+        } catch (err) {
+            adminVipTableBody.innerHTML = `<tr><td colspan="7" style="text-align: center; color: #EF4444; padding: 16px;">載入失敗：${escapeHtml(err.message)}</td></tr>`;
+        }
+    }
+
+    function renderAdminVipTable(codes) {
+        if (!adminVipTableBody) return;
+        if (!codes || codes.length === 0) {
+            adminVipTableBody.innerHTML = '<tr><td colspan="7" style="text-align: center; color: var(--muted); padding: 16px;">尚無任何 VIP 序號，請在上方生成</td></tr>';
+            return;
+        }
+        let html = '';
+        codes.forEach(item => {
+            let statusBadge = '<span style="color:#10B981;font-weight:bold;">有效</span>';
+            if (!item.active) {
+                statusBadge = '<span style="color:#EF4444;font-weight:bold;">已停用</span>';
+            } else if (item.is_expired) {
+                statusBadge = '<span style="color:#F59E0B;font-weight:bold;">已過期</span>';
+            }
+            const createdText = (!item.created_at || item.created_at === 0)
+                ? '--'
+                : formatUtc8DateTime(new Date(item.created_at * 1000).toISOString());
+            const expText = (!item.expires_at || item.expires_at === 0)
+                ? '永久'
+                : formatUtc8DateTime(new Date(item.expires_at * 1000).toISOString());
+            const totalText = (item.max_total_uses && item.max_total_uses > 0)
+                ? `${item.total_used || 0} / ${item.max_total_uses}`
+                : `${item.total_used || 0} / 不限`;
+            const boundArr = item.bound_inquiries || [];
+            const boundText = (item.max_inquiries && item.max_inquiries > 0)
+                ? `${boundArr.length} / ${item.max_inquiries}`
+                : `${boundArr.length} / 不限`;
+
+            const dailyText = (item.daily_limit === 0) ? '每日不限' : `${item.daily_limit || 10} 次/日`;
+
+            html += `
+                <tr style="border-bottom: 1px solid var(--border-color);">
+                    <td data-label="序號" style="font-family: monospace; font-weight: 800;">
+                        <span class="vip-code-cell">
+                            <span>${escapeHtml(item.code)}</span>
+                            <button type="button" class="btn-secondary btn-copy-vip-row" data-code="${escapeHtml(item.code)}" style="margin:0;padding:2px 8px;font-size:11px;">複製</button>
+                        </span>
+                    </td>
+                    <td data-label="狀態">${statusBadge}</td>
+                    <td data-label="開啟時間" style="font-size: 11px; color: var(--muted);">${escapeHtml(createdText)}</td>
+                    <td data-label="有效期限" style="font-size: 11px; color: var(--muted);">${escapeHtml(expText)}</td>
+                    <td data-label="每日 / 總次數">${escapeHtml(dailyText)}（累計 ${escapeHtml(totalText)}）</td>
+                    <td data-label="綁定帳號">${escapeHtml(boundText)}</td>
+                    <td data-label="備註">${escapeHtml(item.note || '-')}</td>
+                    <td data-label="操作">
+                        <span class="vip-actions-cell">
+                            <button type="button" class="btn-secondary btn-toggle-vip-row" data-code="${escapeHtml(item.code)}" style="margin:0;padding:4px 10px;font-size:11px;">${item.active ? '停用' : '啟用'}</button>
+                            <button type="button" class="btn-secondary btn-delete-vip-row" data-code="${escapeHtml(item.code)}" style="margin:0;padding:4px 10px;font-size:11px;color:#EF4444;">刪除</button>
+                        </span>
+                    </td>
+                </tr>
+            `;
+        });
+        adminVipTableBody.innerHTML = html;
+
+        adminVipTableBody.querySelectorAll('.btn-copy-vip-row').forEach(btn => {
+            btn.addEventListener('click', () => {
+                navigator.clipboard.writeText(btn.dataset.code).then(() => {
+                    showNotification(`已複製序號 ${btn.dataset.code}`, 'success');
+                });
+            });
+        });
+        adminVipTableBody.querySelectorAll('.btn-toggle-vip-row').forEach(btn => {
+            btn.addEventListener('click', async () => {
+                const res = await fetch(`/admin/vip/${encodeURIComponent(btn.dataset.code)}/toggle`, {
+                    method: 'POST',
+                    headers: { 'X-Admin-Password': getAdminPassword() }
+                });
+                if (res.ok) {
+                    showNotification('序號狀態已更新', 'success');
+                    loadAdminVipCodes();
+                } else {
+                    showNotification('操作失敗', 'error');
+                }
+            });
+        });
+        adminVipTableBody.querySelectorAll('.btn-delete-vip-row').forEach(btn => {
+            btn.addEventListener('click', async () => {
+                if (!confirm(`確定要刪除 VIP 序號 ${btn.dataset.code} 嗎？`)) return;
+                const res = await fetch(`/admin/vip/${encodeURIComponent(btn.dataset.code)}`, {
+                    method: 'DELETE',
+                    headers: { 'X-Admin-Password': getAdminPassword() }
+                });
+                if (res.ok) {
+                    showNotification('序號已刪除', 'success');
+                    loadAdminVipCodes();
+                } else {
+                    showNotification('刪除失敗', 'error');
+                }
+            });
+        });
+    }
+
+    const btnPresetVip1Day = document.getElementById('btnPresetVip1Day');
+    const btnPresetVip7Day = document.getElementById('btnPresetVip7Day');
+    if (btnPresetVip1Day) {
+        btnPresetVip1Day.addEventListener('click', () => {
+            if (adminVipValidDays) adminVipValidDays.value = 1;
+            if (adminVipDailyLimit) adminVipDailyLimit.value = 0;
+            if (adminVipMaxTotal) adminVipMaxTotal.value = 2;
+            if (adminVipMaxInquiries) adminVipMaxInquiries.value = 1;
+            if (adminVipNote) adminVipNote.value = '單日體驗卡 ($100)';
+        });
+    }
+    if (btnPresetVip7Day) {
+        btnPresetVip7Day.addEventListener('click', () => {
+            if (adminVipValidDays) adminVipValidDays.value = 7;
+            if (adminVipDailyLimit) adminVipDailyLimit.value = 0;
+            if (adminVipMaxTotal) adminVipMaxTotal.value = 14;
+            if (adminVipMaxInquiries) adminVipMaxInquiries.value = 1;
+            if (adminVipNote) adminVipNote.value = '七日體驗卡 ($300)';
+        });
+    }
+
+    if (btnGenerateVipCode) {
+        btnGenerateVipCode.addEventListener('click', async () => {
+            btnGenerateVipCode.disabled = true;
+            btnGenerateVipCode.textContent = '生成中...';
+            try {
+                const parsedDaily = adminVipDailyLimit ? parseInt(adminVipDailyLimit.value, 10) : 0;
+                const payload = {
+                    valid_days: adminVipValidDays ? parseInt(adminVipValidDays.value, 10) || 0 : 30,
+                    daily_limit: !isNaN(parsedDaily) ? Math.max(0, parsedDaily) : 0,
+                    max_total_uses: adminVipMaxTotal ? parseInt(adminVipMaxTotal.value, 10) || 0 : 0,
+                    max_inquiries: adminVipMaxInquiries ? parseInt(adminVipMaxInquiries.value, 10) || 0 : 1,
+                    note: adminVipNote ? adminVipNote.value.trim() : ''
+                };
+                const res = await fetch('/admin/vip/generate', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'X-Admin-Password': getAdminPassword()
+                    },
+                    body: JSON.stringify(payload)
+                });
+                const data = await res.json();
+                if (!res.ok) throw new Error(data.detail || '生成失敗');
+                if (adminVipGeneratedBox && adminVipGeneratedText) {
+                    adminVipGeneratedText.textContent = data.record.code;
+                    adminVipGeneratedBox.classList.remove('hidden');
+                }
+                showNotification(`成功生成 VIP 序號：${data.record.code}`, 'success');
+                loadAdminVipCodes();
+            } catch (err) {
+                showNotification('生成失敗: ' + err.message, 'error');
+            } finally {
+                btnGenerateVipCode.disabled = false;
+                btnGenerateVipCode.textContent = '生成 VIP 序號';
+            }
+        });
+    }
+    if (btnCopyGeneratedVip && adminVipGeneratedText) {
+        btnCopyGeneratedVip.addEventListener('click', () => {
+            const code = adminVipGeneratedText.textContent.trim();
+            if (code) {
+                navigator.clipboard.writeText(code).then(() => {
+                    showNotification(`已複製序號 ${code}`, 'success');
+                });
+            }
+        });
+    }
+    if (btnRefreshVipCodes) {
+        btnRefreshVipCodes.addEventListener('click', loadAdminVipCodes);
     }
 
 
@@ -2629,9 +3404,9 @@ document.addEventListener('DOMContentLoaded', () => {
     // 「開始修改」按鈕：立即開啟須知彈窗，背景同步檢核最新系統營運狀態（避免阻塞 3~5 秒）
     if (btnStartMod) {
         btnStartMod.addEventListener('click', () => {
-            if (cachedSystemStatus && cachedSystemStatus.status && cachedSystemStatus.status !== 'normal') {
+            if (!activeVipCode && cachedSystemStatus && cachedSystemStatus.status && cachedSystemStatus.status !== 'normal') {
                 const msg = cachedSystemStatus.maintenance_message || '伺服器維護暫停開放，請稍後再試。';
-                showSystemAlert('伺服器維護暫停開放', msg, true);
+                showSystemAlert('伺服器維護暫停開放', msg, true, true);
                 return;
             }
 
@@ -2643,10 +3418,10 @@ document.addEventListener('DOMContentLoaded', () => {
 
             // 背景刷新最新營運狀態，若後台剛切換為維護中則即時攔截
             fetchSystemStatus(true).then((sys) => {
-                if (sys && sys.status && sys.status !== 'normal') {
+                if (!activeVipCode && sys && sys.status && sys.status !== 'normal') {
                     if (startModDisclaimerModal) closeLegalModal(startModDisclaimerModal);
                     const msg = sys.maintenance_message || '伺服器維護暫停開放，請稍後再試。';
-                    showSystemAlert('伺服器維護暫停開放', msg, true);
+                    showSystemAlert('伺服器維護暫停開放', msg, true, true);
                 }
             });
         });
@@ -2661,9 +3436,9 @@ document.addEventListener('DOMContentLoaded', () => {
     if (btnConfirmStartMod) {
         btnConfirmStartMod.addEventListener('click', () => {
             closeLegalModal(startModDisclaimerModal);
-            if (cachedSystemStatus && cachedSystemStatus.status && cachedSystemStatus.status !== 'normal') {
+            if (!activeVipCode && cachedSystemStatus && cachedSystemStatus.status && cachedSystemStatus.status !== 'normal') {
                 const msg = cachedSystemStatus.maintenance_message || '伺服器維護暫停開放，請稍後再試。';
-                showSystemAlert('伺服器維護暫停開放', msg, true);
+                showSystemAlert('伺服器維護暫停開放', msg, true, true);
                 return;
             }
             proceedToStartMod();

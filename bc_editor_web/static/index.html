@@ -58,7 +58,7 @@
   <meta name="apple-mobile-web-app-title" content="貓咪修改器">
   <link rel="icon" type="image/x-icon" href="/static/favicon.ico">
   <link rel="apple-touch-icon" href="/static/apple-touch-icon.png">
-  <link rel="stylesheet" href="/static/style.css?v=1.1">
+  <link rel="stylesheet" href="/static/style.css?v=1.2">
   <style>
 /* 貓咪大戰爭風格視覺系統 (Battle Cats Portal Style) */
 :root {
@@ -977,13 +977,13 @@ html, body {
     display: flex;
     justify-content: center;
     align-items: center;
-    margin: 28px auto 28px;
+    margin: 40px auto 40px;
     width: 100%;
 }
 
 .header-logo {
-    height: 128px;
-    max-width: 90%;
+    height: 170px;
+    max-width: 92%;
     width: auto;
     object-fit: contain;
     cursor: pointer;
@@ -1035,12 +1035,12 @@ header h1 {
     }
 
     .header-logo-wrap {
-        margin: 26px auto 26px;
+        margin: 36px auto 36px;
     }
 
     .header-logo {
-        height: 96px;
-        max-width: 92%;
+        height: 132px;
+        max-width: 94%;
     }
 
     .header-app-title {
@@ -1632,6 +1632,420 @@ header h1 {
         height: 15px;
     }
 }
+
+/* --- VIP 權益橫幅、按鈕與鎖頭樣式 --- */
+.header-vip-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    background: linear-gradient(135deg, #F59E0B, #D97706);
+    border: 2px solid #B45309;
+    border-radius: var(--radius-pill);
+    padding: 6px 12px;
+    font-size: 13px;
+    font-weight: 800;
+    color: #FFFFFF;
+    cursor: pointer;
+    box-shadow: 0 2px 0 #B45309;
+    transition: all 0.15s ease;
+    white-space: nowrap;
+}
+.header-vip-btn:hover {
+    filter: brightness(1.06);
+    transform: translateY(1px);
+    box-shadow: 0 1px 0 #B45309;
+}
+.header-vip-btn.is-vip-active {
+    background: linear-gradient(135deg, #10B981, #059669);
+    border-color: #047857;
+    box-shadow: 0 2px 0 #047857;
+}
+
+.vip-top-banner {
+    width: calc(100% - 32px);
+    max-width: 780px;
+    box-sizing: border-box;
+    margin: 10px auto 4px;
+    padding: 12px 16px;
+    background: linear-gradient(135deg, #FFFBEB 0%, #FEF3C7 100%);
+    border: 2px solid #F59E0B;
+    border-radius: 14px;
+    box-shadow: 0 3px 0 rgba(217, 119, 6, 0.25);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+}
+.vip-top-banner-left {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    flex: 1;
+    min-width: 220px;
+}
+.vip-top-banner-title {
+    font-size: 14px;
+    font-weight: 900;
+    color: #92400E;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+.vip-top-banner-perks {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+    width: 100%;
+}
+.vip-perk-chip {
+    display: inline-flex;
+    align-items: center;
+    justify-content: flex-start;
+    gap: 5px;
+    width: 100%;
+    box-sizing: border-box;
+    font-size: 12px;
+    font-weight: 700;
+    color: #78350F;
+    background: rgba(255, 255, 255, 0.85);
+    border: 1px solid #FCD34D;
+    border-radius: 999px;
+    padding: 6px 10px;
+    white-space: nowrap;
+}
+.vip-top-banner-btn {
+    background: linear-gradient(135deg, #F59E0B, #D97706);
+    color: #FFFFFF;
+    border: 2px solid #B45309;
+    border-radius: 999px;
+    padding: 8px 16px;
+    font-size: 13px;
+    font-weight: 800;
+    cursor: pointer;
+    box-shadow: 0 2px 0 #B45309;
+    white-space: nowrap;
+    transition: all 0.15s ease;
+}
+.vip-top-banner-btn:hover {
+    filter: brightness(1.06);
+    transform: translateY(1px);
+    box-shadow: 0 1px 0 #B45309;
+}
+
+.dashboard-tabs .tab-btn.vip-locked {
+    position: relative;
+    background: #FFFBEB;
+    color: #92400E;
+    border-color: #F59E0B;
+}
+.dashboard-tabs .tab-btn.vip-locked:hover {
+    background: #FEF3C7;
+}
+.vip-lock-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+    margin-left: 6px;
+    padding: 1px 6px;
+    font-size: 11px;
+    font-weight: 800;
+    background: #F59E0B;
+    color: #FFFFFF;
+    border-radius: 999px;
+}
+
+.vip-modal-perks {
+    text-align: left;
+    background: #FFFBEB;
+    border: 2px solid #FCD34D;
+    border-radius: 12px;
+    padding: 12px 14px;
+    margin-bottom: 14px;
+}
+.vip-modal-perks li {
+    margin-bottom: 6px;
+    font-size: 14px;
+    color: #78350F;
+    font-weight: 700;
+    line-height: 1.5;
+}
+.vip-modal-perks li:last-child {
+    margin-bottom: 0;
+}
+.btn-ig-cta,
+.btn-line-cta {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    width: 100%;
+    box-sizing: border-box;
+    padding: 11px 18px;
+    border-radius: 999px;
+    color: #FFFFFF;
+    font-size: 15px;
+    font-weight: 800;
+    text-decoration: none;
+    border: 2.5px solid #222222;
+    cursor: pointer;
+    box-shadow: 0 3px 0 #222222;
+    transition: transform 0.15s ease, filter 0.15s ease, box-shadow 0.15s ease;
+}
+.btn-ig-cta {
+    background: linear-gradient(135deg, #F58529, #DD2A7B, #8134AF);
+}
+.btn-line-cta {
+    background: linear-gradient(135deg, #06C755, #00A844);
+}
+.btn-ig-cta:hover,
+.btn-line-cta:hover {
+    filter: brightness(1.06);
+    transform: translateY(1px);
+    box-shadow: 0 2px 0 #222222;
+}
+.vip-cta-group {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+.btn-vip-pass {
+    background: linear-gradient(135deg, #F59E0B, #D97706);
+    color: #FFFFFF;
+    border: 2px solid #B45309;
+    border-radius: 999px;
+    padding: 9px 16px;
+    font-size: 14px;
+    font-weight: 800;
+    cursor: pointer;
+    box-shadow: 0 2px 0 #B45309;
+}
+.btn-vip-pass:hover {
+    filter: brightness(1.06);
+}
+.vip-paw-icon {
+    color: #E95A24;
+    flex-shrink: 0;
+    display: inline-block;
+    vertical-align: -2px;
+}
+.header-vip-btn .vip-paw-icon,
+.btn-vip-pass .vip-paw-icon,
+.vip-lock-badge .vip-paw-icon {
+    color: #FFFFFF;
+}
+
+.vip-admin-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 12px;
+}
+.vip-admin-table th,
+.vip-admin-table td {
+    padding: 8px;
+    text-align: left;
+    vertical-align: middle;
+}
+.vip-admin-table th {
+    white-space: nowrap;
+    color: var(--muted);
+}
+.vip-code-cell {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    white-space: nowrap;
+}
+.vip-actions-cell {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    white-space: nowrap;
+}
+@media (max-width: 680px) {
+    .vip-admin-table-wrap {
+        max-height: 460px !important;
+        overflow-x: hidden !important;
+    }
+    .vip-admin-table thead {
+        display: none;
+    }
+    .vip-admin-table,
+    .vip-admin-table tbody,
+    .vip-admin-table tr,
+    .vip-admin-table td {
+        display: block;
+        width: 100%;
+        box-sizing: border-box;
+    }
+    .vip-admin-table tr {
+        background: rgba(255, 255, 255, 0.7);
+        border: 1.5px solid var(--border-color);
+        border-radius: 12px;
+        padding: 10px 12px;
+        margin-bottom: 10px;
+    }
+    .vip-admin-table td {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 10px;
+        padding: 5px 0;
+        border-bottom: 1px dashed rgba(0, 0, 0, 0.08);
+        text-align: right;
+    }
+    .vip-admin-table td:last-child {
+        border-bottom: none;
+        padding-top: 8px;
+        justify-content: flex-end;
+    }
+    .vip-admin-table td::before {
+        content: attr(data-label);
+        font-weight: 800;
+        color: var(--muted);
+        font-size: 11px;
+        text-align: left;
+        flex-shrink: 0;
+    }
+    .vip-admin-table td[data-label="操作"]::before {
+        display: none;
+    }
+    .vip-admin-table td[data-label="序號"] {
+        border-bottom: 1.5px solid rgba(0, 0, 0, 0.12);
+        padding-bottom: 8px;
+        margin-bottom: 2px;
+    }
+}
+
+/* --- VIP 方案價目卡片 & 側邊欄方案卡 --- */
+.vip-plans-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+    margin-bottom: 14px;
+    text-align: left;
+}
+@media (max-width: 460px) {
+    .vip-plans-grid {
+        grid-template-columns: 1fr;
+    }
+}
+.vip-plan-card {
+    position: relative;
+    background: #FFFFFF;
+    border: 2px solid #FCD34D;
+    border-radius: 12px;
+    padding: 12px;
+    box-shadow: 0 2px 0 rgba(217, 119, 6, 0.15);
+}
+.vip-plan-card.recommended {
+    background: #FFFBEB;
+    border-color: #F59E0B;
+    box-shadow: 0 3px 0 rgba(217, 119, 6, 0.28);
+}
+.vip-plan-badge {
+    position: absolute;
+    top: -9px;
+    right: 10px;
+    background: linear-gradient(135deg, #F59E0B, #D97706);
+    color: #FFFFFF;
+    font-size: 11px;
+    font-weight: 800;
+    padding: 2px 8px;
+    border-radius: 999px;
+}
+.vip-plan-name {
+    font-size: 14px;
+    font-weight: 900;
+    color: #78350F;
+    margin-bottom: 2px;
+}
+.vip-plan-price {
+    font-size: 20px;
+    font-weight: 900;
+    color: #D97706;
+    margin-bottom: 6px;
+}
+.vip-plan-meta {
+    margin: 0;
+    padding-left: 16px;
+    font-size: 12px;
+    line-height: 1.55;
+    color: #78350F;
+    font-weight: 600;
+}
+.nav-drawer-menu {
+    overflow-y: auto;
+}
+.nav-drawer-vip-box {
+    margin: auto 14px 10px;
+    padding: 10px 12px;
+    background: linear-gradient(135deg, #FFFBEB 0%, #FEF3C7 100%);
+    border: 2px solid #F59E0B;
+    border-radius: 14px;
+    box-shadow: 0 2px 0 rgba(217, 119, 6, 0.22);
+}
+.nav-drawer-vip-title {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 14px;
+    font-weight: 900;
+    color: #92400E;
+    margin-bottom: 8px;
+}
+.nav-drawer-vip-item {
+    background: rgba(255, 255, 255, 0.88);
+    border: 1px solid #FCD34D;
+    border-radius: 10px;
+    padding: 8px 10px;
+    margin-bottom: 8px;
+    font-size: 12px;
+    color: #78350F;
+    line-height: 1.45;
+}
+.nav-drawer-vip-item-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-weight: 900;
+    font-size: 13px;
+    margin-bottom: 3px;
+}
+.nav-drawer-vip-price {
+    color: #D97706;
+    font-weight: 900;
+}
+.nav-drawer-vip-cta {
+    width: 100%;
+    padding: 8px 12px;
+    border-radius: 999px;
+    border: 2px solid #B45309;
+    background: linear-gradient(135deg, #F59E0B, #D97706);
+    color: #FFFFFF;
+    font-size: 13px;
+    font-weight: 800;
+    cursor: pointer;
+    box-shadow: 0 2px 0 #B45309;
+}
+@media (max-width: 600px) {
+    .header-vip-btn {
+        padding: 5px 10px;
+        font-size: 12px;
+    }
+    .vip-top-banner {
+        margin: 8px auto 4px;
+        padding: 10px 12px;
+    }
+    .vip-top-banner-btn {
+        width: 100%;
+        text-align: center;
+    }
+    .vip-perk-chip {
+        font-size: 11.5px;
+        padding: 6px 8px;
+    }
+}
   </style>
 </head>
 
@@ -1647,6 +2061,11 @@ header h1 {
         </button>
 
         <div class="header-top-actions">
+          <button type="button" id="headerVipBtn" class="header-vip-btn" title="升級 VIP / 輸入序號">
+            <svg class="vip-paw-icon" width="15" height="15" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="12" cy="14.8" r="5.6"/><circle cx="5.8" cy="8.2" r="2.4"/><circle cx="12" cy="5.2" r="2.7"/><circle cx="18.2" cy="8.2" r="2.4"/></svg>
+            <span id="headerVipBtnText" data-i18n="header_vip">升級 VIP</span>
+          </button>
+
           <a href="https://ko-fi.com/thomas950321" target="_blank" rel="noopener noreferrer" class="header-kofi-btn" title="Ko-fi">
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <path d="M18 8h1a4 4 0 0 1 0 8h-1"></path>
@@ -1687,6 +2106,24 @@ header h1 {
       </div>
       <div class="header-logo-wrap">
         <img src="/static/images/cat.webp" alt="貓咪大戰爭" class="header-logo" width="384" height="128" decoding="async" fetchpriority="high" draggable="false" onerror="this.style.display='none'">
+      </div>
+
+      <!-- 網頁頂部 VIP 權益展示橫幅 -->
+      <div id="vipTopBanner" class="vip-top-banner">
+        <div class="vip-top-banner-left">
+          <div class="vip-top-banner-title">
+            <svg class="vip-paw-icon" width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="12" cy="14.8" r="5.6"/><circle cx="5.8" cy="8.2" r="2.4"/><circle cx="12" cy="5.2" r="2.7"/><circle cx="18.2" cy="8.2" r="2.4"/></svg>
+            <span id="vipBannerTitle">升級 VIP 會員，解鎖完整權限</span>
+          </div>
+          <div class="vip-top-banner-perks">
+            <span class="vip-perk-chip"><svg class="vip-paw-icon" width="13" height="13" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="12" cy="14.8" r="5.6"/><circle cx="5.8" cy="8.2" r="2.4"/><circle cx="12" cy="5.2" r="2.7"/><circle cx="18.2" cy="8.2" r="2.4"/></svg> 解鎖每日次數上限</span>
+            <span class="vip-perk-chip"><svg class="vip-paw-icon" width="13" height="13" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="12" cy="14.8" r="5.6"/><circle cx="5.8" cy="8.2" r="2.4"/><circle cx="12" cy="5.2" r="2.7"/><circle cx="18.2" cy="8.2" r="2.4"/></svg> 解鎖道具修改上限</span>
+            <span class="vip-perk-chip"><svg class="vip-paw-icon" width="13" height="13" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="12" cy="14.8" r="5.6"/><circle cx="5.8" cy="8.2" r="2.4"/><circle cx="12" cy="5.2" r="2.7"/><circle cx="18.2" cy="8.2" r="2.4"/></svg> 解鎖更多進階功能</span>
+            <span class="vip-perk-chip"><svg class="vip-paw-icon" width="13" height="13" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="12" cy="14.8" r="5.6"/><circle cx="5.8" cy="8.2" r="2.4"/><circle cx="12" cy="5.2" r="2.7"/><circle cx="18.2" cy="8.2" r="2.4"/></svg> 解鎖帳號防封檢測</span>
+            <span class="vip-perk-chip"><svg class="vip-paw-icon" width="13" height="13" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="12" cy="14.8" r="5.6"/><circle cx="5.8" cy="8.2" r="2.4"/><circle cx="12" cy="5.2" r="2.7"/><circle cx="18.2" cy="8.2" r="2.4"/></svg> 暫停開放期間免等待</span>
+          </div>
+        </div>
+        <button type="button" id="btnOpenVipFromBanner" class="vip-top-banner-btn">升級 VIP / 輸入 VIP 序號</button>
       </div>
     </header>
 
@@ -1808,7 +2245,10 @@ header h1 {
       <!-- 登入面板 -->
       <section id="login-panel" class="card hidden">
         <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; flex-wrap: wrap; gap: 8px;">
-          <h2 style="margin: 0;" data-i18n="login_card_title">帳號登入</h2>
+          <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
+            <h2 style="margin: 0;" data-i18n="login_card_title">帳號登入</h2>
+            <span id="loginVipActiveBadge" class="hidden" style="display: inline-flex; align-items: center; gap: 5px; padding: 5px 12px; border-radius: 999px; background: #ECFDF5; border: 1.5px solid #10B981; color: #065F46; font-size: 12px; font-weight: 800;"><svg class="vip-paw-icon" width="13" height="13" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="12" cy="14.8" r="5.6"/><circle cx="5.8" cy="8.2" r="2.4"/><circle cx="12" cy="5.2" r="2.7"/><circle cx="18.2" cy="8.2" r="2.4"/></svg><span id="loginVipActiveText">VIP 已啟用</span></span>
+          </div>
           <button type="button" id="btnBackToHero" class="btn-secondary" style="margin: 0; padding: 6px 14px; font-size: 13px;" data-i18n="btn_back_home">返回首頁</button>
         </div>
 
@@ -1892,98 +2332,52 @@ header h1 {
 
         <div class="tabs dashboard-tabs">
           <button class="tab-btn active" data-tab="items" data-i18n="tab_items">道具修改</button>
-          <button class="tab-btn" data-tab="advanced" data-i18n="tab_advanced">進階功能</button>
+          <button class="tab-btn" data-tab="advanced"><span data-i18n="tab_advanced">進階功能</span><span id="advVipLockBadge" class="vip-lock-badge hidden"><svg class="vip-paw-icon" width="11" height="11" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="12" cy="14.8" r="5.6"/><circle cx="5.8" cy="8.2" r="2.4"/><circle cx="12" cy="5.2" r="2.7"/><circle cx="18.2" cy="8.2" r="2.4"/></svg> VIP</span></button>
         </div>
 
-        <!-- 道具修改 -->
+        <!-- 道具修改（僅保留 XP、銀券、金券；改為單次增加模式） -->
         <section id="items" class="tab-content card active">
-          <h3 data-i18n="sec_core">核心物資</h3>
+          <h3 data-i18n="sec_core">基本資源與票券（單次增加）</h3>
           <div class="grid">
             <div class="input-item">
-              <label data-i18n="label_catfood">貓罐頭</label>
-              <input type="number" id="catfood" min="0" max="45000" placeholder="0">
-              <small class="tip" data-i18n="tip_catfood">建議上限: 45,000</small>
+              <div style="display: flex; justify-content: space-between; align-items: center; gap: 6px; margin-bottom: 4px;">
+                <label data-i18n="label_xp" style="margin: 0;">XP 經驗值</label>
+                <span style="font-size: 11px; color: var(--ink-sub); font-weight: 700;">目前持有: <strong id="curXp">0</strong></span>
+              </div>
+              <div style="display: flex; gap: 6px; align-items: center;">
+                <input type="number" id="xpAdd" min="0" value="0" placeholder="輸入本次增加量" style="flex: 1;">
+                <button type="button" class="btn-secondary btn-fill-add" data-target="xpAdd" style="margin: 0; padding: 6px 10px; font-size: 12px; white-space: nowrap;">+上限</button>
+              </div>
+              <small class="tip" id="tipXpAdd">單次可加上限: 99,999,999</small>
+              <small class="tip" id="safeCapXp">安全上限: 99,999,999</small>
+              <small class="tip" id="previewXp" style="color: #059669; font-weight: 700;">修改後總數: 0</small>
             </div>
             <div class="input-item">
-              <label data-i18n="label_xp">XP 經驗值</label>
-              <input type="number" id="xp" min="0" max="99999999" placeholder="0">
-              <small class="tip" data-i18n="tip_xp">建議上限: 99,999,999</small>
+              <div style="display: flex; justify-content: space-between; align-items: center; gap: 6px; margin-bottom: 4px;">
+                <label data-i18n="label_silver_ticket" style="margin: 0;">銀券 Normal</label>
+                <span style="font-size: 11px; color: var(--ink-sub); font-weight: 700;">目前持有: <strong id="curNormalTickets">0</strong></span>
+              </div>
+              <div style="display: flex; gap: 6px; align-items: center;">
+                <input type="number" id="normalTicketsAdd" min="0" value="0" placeholder="輸入本次增加量" style="flex: 1;">
+                <button type="button" class="btn-secondary btn-fill-add" data-target="normalTicketsAdd" style="margin: 0; padding: 6px 10px; font-size: 12px; white-space: nowrap;">+上限</button>
+              </div>
+              <small class="tip" id="tipNormalAdd">單次可加上限: 999</small>
+              <small class="tip" id="safeCapNormalTickets">安全上限: 999</small>
+              <small class="tip" id="previewNormalTickets" style="color: #059669; font-weight: 700;">修改後總數: 0</small>
             </div>
             <div class="input-item">
-              <label data-i18n="label_np">NP 本能點數</label>
-              <input type="number" id="np" min="0" max="9999" placeholder="0">
-              <small class="tip" data-i18n="tip_np">上限: 9,999</small>
+              <div style="display: flex; justify-content: space-between; align-items: center; gap: 6px; margin-bottom: 4px;">
+                <label data-i18n="label_gold_ticket" style="margin: 0;">金券 Rare</label>
+                <span style="font-size: 11px; color: var(--ink-sub); font-weight: 700;">目前持有: <strong id="curRareTickets">0</strong></span>
+              </div>
+              <div style="display: flex; gap: 6px; align-items: center;">
+                <input type="number" id="rareTicketsAdd" min="0" value="0" placeholder="輸入本次增加量" style="flex: 1;">
+                <button type="button" class="btn-secondary btn-fill-add" data-target="rareTicketsAdd" style="margin: 0; padding: 6px 10px; font-size: 12px; white-space: nowrap;">+上限</button>
+              </div>
+              <small class="tip" id="tipRareAdd">單次可加上限: 299</small>
+              <small class="tip" id="safeCapRareTickets">安全上限: 299</small>
+              <small class="tip" id="previewRareTickets" style="color: #059669; font-weight: 700;">修改後總數: 0</small>
             </div>
-            <div class="input-item">
-              <label data-i18n="label_leadership">統率力首領旗</label>
-              <input type="number" id="leadership" min="0" max="999" placeholder="0">
-              <small class="tip" data-i18n="tip_leadership">上限: 999</small>
-            </div>
-          </div>
-
-          <h3 class="section-title" data-i18n="sec_gacha">扭蛋券 (高風險)
-          </h3>
-          <div class="grid">
-            <div class="input-item">
-              <label data-i18n="label_silver_ticket">銀券 Normal</label>
-              <input type="number" id="normalTickets" min="0" max="999" placeholder="0">
-              <small class="tip">上限: 999</small>
-            </div>
-            <div class="input-item">
-              <label data-i18n="label_gold_ticket">金券 Rare</label>
-              <input type="number" id="rareTickets" min="0" max="299" placeholder="0">
-              <small class="tip" data-i18n="tip_gold_ticket">上限: 299</small>
-            </div>
-            <div class="input-item">
-              <label data-i18n="label_plat_ticket">白金券</label>
-              <input type="number" id="platinumTickets" min="0" max="9" placeholder="0">
-              <small class="tip warn" data-i18n="tip_plat_ticket">上限: 9 (高風險，建議修碎片)</small>
-            </div>
-            <div class="input-item">
-              <label data-i18n="label_plat_shards">白金碎片</label>
-              <input type="number" id="platinumShards" min="0" max="99" placeholder="0">
-              <small class="tip" data-i18n="tip_plat_shards">上限: 99</small>
-            </div>
-            <div class="input-item">
-              <label data-i18n="label_legend_ticket">傳說券</label>
-              <input type="number" id="legendTickets" min="0" max="4" placeholder="0">
-              <small class="tip warn" data-i18n="tip_legend_ticket">上限: 4 (極高風險)</small>
-            </div>
-          </div>
-
-          <h3 class="section-title" data-i18n="sec_materials_items">各類素材與道具</h3>
-          <div class="scroll-grid">
-
-            <div class="sub-section">
-              <h4 data-i18n="sec_battle_items">戰鬥道具 (各項上限 9,999)</h4>
-              <div class="flex-grid" id="battle-items-grid"></div>
-            </div>
-
-            <div class="sub-section">
-              <h4 data-i18n="sec_catamin">喵力達 (各項上限 9,999)</h4>
-              <div class="flex-grid" id="catamins-grid"></div>
-            </div>
-
-            <div class="sub-section">
-              <h4 data-i18n="sec_catseye">貓眼石 (各項上限 9,999)</h4>
-              <div class="flex-grid" id="catseyes-grid"></div>
-            </div>
-
-            <div class="sub-section">
-              <h4 data-i18n="sec_catfruit">貓薄荷 (各項上限 998)</h4>
-              <div class="flex-grid" id="catfruit-grid"></div>
-            </div>
-
-            <div class="sub-section">
-              <h4 data-i18n="sec_materials">基地素材 (各項上限 9,999)</h4>
-              <div class="flex-grid" id="base-materials-grid"></div>
-            </div>
-
-            <div class="sub-section">
-              <h4 data-i18n="sec_talent_orbs">本能玉 (各項上限 998)</h4>
-              <div class="flex-grid" id="talent-orbs-grid"></div>
-            </div>
-
           </div>
         </section>
 
@@ -1993,39 +2387,120 @@ header h1 {
           <h3 data-i18n="sec_advanced_batch">進階批次修改</h3>
           <div class="advanced-grid">
 
+            <div class="adv-card" style="grid-column: 1 / -1;">
+              <h4>進階資源與自由輸入</h4>
+              <div class="grid">
+                <div class="input-item" data-adv-feature="catfood">
+                  <label data-i18n="label_catfood">貓罐頭</label>
+                  <input type="number" id="catfood" min="0" max="45000" placeholder="0">
+                  <small class="tip" data-i18n="tip_catfood">建議上限: 45,000</small>
+                </div>
+                <div class="input-item" data-adv-feature="xp">
+                  <label data-i18n="label_xp">XP 經驗值 (自由輸入)</label>
+                  <input type="number" id="advXp" min="0" max="99999999" placeholder="0">
+                  <small class="tip" data-i18n="tip_xp">建議上限: 99,999,999</small>
+                </div>
+                <div class="input-item" data-adv-feature="np">
+                  <label data-i18n="label_np">NP 本能點數</label>
+                  <input type="number" id="np" min="0" max="9999" placeholder="0">
+                  <small class="tip" data-i18n="tip_np">上限: 9,999</small>
+                </div>
+                <div class="input-item" data-adv-feature="leadership">
+                  <label data-i18n="label_leadership">統率力首領旗</label>
+                  <input type="number" id="leadership" min="0" max="999" placeholder="0">
+                  <small class="tip" data-i18n="tip_leadership">上限: 999</small>
+                </div>
+                <div class="input-item" data-adv-feature="normal_tickets">
+                  <label data-i18n="label_silver_ticket">銀券 Normal (自由輸入)</label>
+                  <input type="number" id="advNormalTickets" min="0" max="999" placeholder="0">
+                  <small class="tip">上限: 999</small>
+                </div>
+                <div class="input-item" data-adv-feature="rare_tickets">
+                  <label data-i18n="label_gold_ticket">金券 Rare (自由輸入)</label>
+                  <input type="number" id="advRareTickets" min="0" max="299" placeholder="0">
+                  <small class="tip" data-i18n="tip_gold_ticket">上限: 299</small>
+                </div>
+                <div class="input-item" data-adv-feature="platinum_tickets">
+                  <label data-i18n="label_plat_ticket">白金券</label>
+                  <input type="number" id="platinumTickets" min="0" max="9" placeholder="0">
+                  <small class="tip warn" data-i18n="tip_plat_ticket">上限: 9 (高風險，建議修碎片)</small>
+                </div>
+                <div class="input-item" data-adv-feature="platinum_shards">
+                  <label data-i18n="label_plat_shards">白金碎片</label>
+                  <input type="number" id="platinumShards" min="0" max="99" placeholder="0">
+                  <small class="tip" data-i18n="tip_plat_shards">上限: 99</small>
+                </div>
+                <div class="input-item" data-adv-feature="legend_tickets">
+                  <label data-i18n="label_legend_ticket">傳說券</label>
+                  <input type="number" id="legendTickets" min="0" max="4" placeholder="0">
+                  <small class="tip warn" data-i18n="tip_legend_ticket">上限: 4 (極高風險)</small>
+                </div>
+              </div>
+            </div>
+
+            <div class="adv-card" style="grid-column: 1 / -1;">
+              <h4 data-i18n="sec_materials_items">各類素材與道具</h4>
+              <div class="scroll-grid">
+                <div class="sub-section" data-adv-feature="battle_items">
+                  <h4 data-i18n="sec_battle_items">戰鬥道具 (各項上限 9,999)</h4>
+                  <div class="flex-grid" id="battle-items-grid"></div>
+                </div>
+                <div class="sub-section" data-adv-feature="catamins">
+                  <h4 data-i18n="sec_catamin">喵力達 (各項上限 9,999)</h4>
+                  <div class="flex-grid" id="catamins-grid"></div>
+                </div>
+                <div class="sub-section" data-adv-feature="catseyes">
+                  <h4 data-i18n="sec_catseye">貓眼石 (各項上限 9,999)</h4>
+                  <div class="flex-grid" id="catseyes-grid"></div>
+                </div>
+                <div class="sub-section" data-adv-feature="catfruit">
+                  <h4 data-i18n="sec_catfruit">貓薄荷 (各項上限 998)</h4>
+                  <div class="flex-grid" id="catfruit-grid"></div>
+                </div>
+                <div class="sub-section" data-adv-feature="base_materials">
+                  <h4 data-i18n="sec_materials">基地素材 (各項上限 9,999)</h4>
+                  <div class="flex-grid" id="base-materials-grid"></div>
+                </div>
+                <div class="sub-section" data-adv-feature="talent_orbs">
+                  <h4 data-i18n="sec_talent_orbs">本能玉 (各項上限 998)</h4>
+                  <div class="flex-grid" id="talent-orbs-grid"></div>
+                </div>
+              </div>
+            </div>
+
             <div class="adv-card">
               <h4 data-i18n="sec_stage_unlock">關卡解鎖</h4>
               <div class="list">
-                <label><input type="checkbox" id="clearTutorial"> <span data-i18n="chk_clear_tutorial">清除新手教學</span></label>
-                <label><input type="checkbox" id="clearWorld"> <span data-i18n="chk_clear_eoc">清除世界篇 (1–3 章)</span></label>
-                <label><input type="checkbox" id="clearFuture"> <span data-i18n="chk_clear_itf">清除未來篇 (1–3 章)</span></label>
-                <label><input type="checkbox" id="clearCosmos"> <span data-i18n="chk_clear_cotc">清除宇宙篇 (1–3 章)</span></label>
-                <label><input type="checkbox" id="clearAku"> <span data-i18n="chk_clear_aku">清除魔界 (Aku Realm)</span></label>
+                <label data-adv-feature="clear_tutorial"><input type="checkbox" id="clearTutorial"> <span data-i18n="chk_clear_tutorial">清除新手教學</span></label>
+                <label data-adv-feature="clear_world"><input type="checkbox" id="clearWorld"> <span data-i18n="chk_clear_eoc">清除世界篇 (1–3 章)</span></label>
+                <label data-adv-feature="clear_future"><input type="checkbox" id="clearFuture"> <span data-i18n="chk_clear_itf">清除未來篇 (1–3 章)</span></label>
+                <label data-adv-feature="clear_cosmos"><input type="checkbox" id="clearCosmos"> <span data-i18n="chk_clear_cotc">清除宇宙篇 (1–3 章)</span></label>
+                <label data-adv-feature="clear_aku"><input type="checkbox" id="clearAku"> <span data-i18n="chk_clear_aku">清除魔界 (Aku Realm)</span></label>
               </div>
             </div>
 
             <div class="adv-card">
               <h4 data-i18n="sec_main_story">主線進度</h4>
               <div class="list">
-                <label><input type="checkbox" id="advMaxTreasuresWorld"> <span data-i18n="chk_treasure_eoc">世界篇滿金寶 (1-3 章)</span></label>
-                <label><input type="checkbox" id="advMaxTreasuresFuture"> <span data-i18n="chk_treasure_itf">未來篇滿金寶 (1-3 章)</span></label>
-                <label><input type="checkbox" id="advMaxTreasuresCosmos"> <span data-i18n="chk_treasure_cotc">宇宙篇滿金寶 (1-3 章)</span></label>
-                <label><input type="checkbox" id="advUnlockMedals"> <span data-i18n="chk_unlock_medals">解鎖全獎章成就</span></label>
+                <label data-adv-feature="max_treasures_world"><input type="checkbox" id="advMaxTreasuresWorld"> <span data-i18n="chk_treasure_eoc">世界篇滿金寶 (1-3 章)</span></label>
+                <label data-adv-feature="max_treasures_future"><input type="checkbox" id="advMaxTreasuresFuture"> <span data-i18n="chk_treasure_itf">未來篇滿金寶 (1-3 章)</span></label>
+                <label data-adv-feature="max_treasures_cosmos"><input type="checkbox" id="advMaxTreasuresCosmos"> <span data-i18n="chk_treasure_cotc">宇宙篇滿金寶 (1-3 章)</span></label>
+                <label data-adv-feature="unlock_medals"><input type="checkbox" id="advUnlockMedals"> <span data-i18n="chk_unlock_medals">解鎖全獎章成就</span></label>
               </div>
             </div>
 
             <div class="adv-card">
               <h4 data-i18n="sec_cats_package">貓咪全項套餐</h4>
               <div class="list">
-                <label><input type="checkbox" id="advUnlockAll"> <span data-i18n="chk_all_cats">全貓獲得 (EX–傳說)</span></label>
-                <label><input type="checkbox" id="advMaxLevel"> <span data-i18n="chk_max_level">等級全滿 (含加值)</span></label>
-                <label><input type="checkbox" id="advTrueForm"> <span data-i18n="chk_true_form">全形態解鎖 (三階)</span></label>
-                <label><input type="checkbox" id="advFourthForm"> <span data-i18n="chk_ultra_form">全形態解鎖 (四階)</span></label>
-                <label><input type="checkbox" id="advMaxTalents"> <span data-i18n="chk_max_talents">全本能滿等</span></label>
+                <label data-adv-feature="unlock_all_cats"><input type="checkbox" id="advUnlockAll"> <span data-i18n="chk_all_cats">全貓獲得 (EX–傳說)</span></label>
+                <label data-adv-feature="max_level"><input type="checkbox" id="advMaxLevel"> <span data-i18n="chk_max_level">等級全滿 (含加值)</span></label>
+                <label data-adv-feature="true_form"><input type="checkbox" id="advTrueForm"> <span data-i18n="chk_true_form">全形態解鎖 (三階)</span></label>
+                <label data-adv-feature="fourth_form"><input type="checkbox" id="advFourthForm"> <span data-i18n="chk_ultra_form">全形態解鎖 (四階)</span></label>
+                <label data-adv-feature="max_talents"><input type="checkbox" id="advMaxTalents"> <span data-i18n="chk_max_talents">全本能滿等</span></label>
               </div>
             </div>
 
-            <div class="adv-card">
+            <div class="adv-card" data-adv-feature="cats_batch">
               <h4 data-i18n="sec_cats_batch">獲得特定貓咪 (批次)</h4>
               <div class="list">
                 <p class="transplant-hint" style="margin-bottom: 8px;"><span data-i18n="txt_cats_batch_tip">在下方格子輸入貓咪 ID（每次儲存會自動過濾重複與無效 ID）：</span></p>
@@ -2041,25 +2516,25 @@ header h1 {
             <div class="adv-card">
               <h4 data-i18n="sec_gamatoto">加碼多多</h4>
               <div class="list">
-                <label><input type="checkbox" id="advMaxGamatoto"> <span data-i18n="chk_max_gamatoto">加碼多多等級 130 + 滿經驗</span></label>
-                <label><input type="checkbox" id="advBestMembers"> <span data-i18n="chk_legend_helpers">全隊員替換為【傳說級別】(10位)</span></label>
+                <label data-adv-feature="max_gamatoto"><input type="checkbox" id="advMaxGamatoto"> <span data-i18n="chk_max_gamatoto">加碼多多等級 130 + 滿經驗</span></label>
+                <label data-adv-feature="best_members"><input type="checkbox" id="advBestMembers"> <span data-i18n="chk_legend_helpers">全隊員替換為【傳說級別】(10位)</span></label>
               </div>
             </div>
             <div class="adv-card" style="grid-column: 1 / -1;">
               <h4 data-i18n="sec_other_params">其他參數設定</h4>
 
-              <div class="sub-section" style="margin-top: 0; margin-bottom: 16px; background: #FFFDF8;">
+              <div class="sub-section" data-adv-feature="labyrinth_medals" style="margin-top: 0; margin-bottom: 16px; background: #FFFDF8;">
                 <h4 data-i18n="label_labyrinth" style="margin: 0 0 10px 0; font-size: 1rem; font-weight: 900;">地下迷宮獎牌 (各項上限 9,999)</h4>
                 <div id="labyrinthMedalsGrid" class="flex-grid" style="margin-top: 0;"></div>
               </div>
 
               <div class="grid" style="grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));">
-                <div class="input-item">
+                <div class="input-item" data-adv-feature="play_time">
                   <label data-i18n="label_play_time">遊戲時數 (小時)</label>
                   <input type="number" id="playTime" min="0" placeholder="0">
                   <small class="tip" data-i18n="tip_play_time">建議與存檔進度相符</small>
                 </div>
-                <div class="input-item">
+                <div class="input-item" data-adv-feature="gold_pass_renewal">
                   <label data-i18n="label_gold_pass_renewal">黃金會員續費次數</label>
                   <input type="number" id="goldPassRenewalTimes" min="0" max="99999" placeholder="0">
                   <small class="tip" data-i18n="tip_gold_pass_renewal">累計購買／續訂月數 (0 為重置或未購買)</small>
@@ -2152,6 +2627,7 @@ header h1 {
           <button type="button" id="tabBtnCarousel" class="admin-tab-btn">首頁輪播圖管理</button>
           <button type="button" id="tabBtnNews" class="admin-tab-btn">即時活動消息管理</button>
           <button type="button" id="tabBtnSystemSettings" class="admin-tab-btn">系統狀態與次數限制</button>
+          <button type="button" id="tabBtnVip" class="admin-tab-btn">VIP 序號管理</button>
         </div>
 
         <!-- 分頁 1：存檔歷史紀錄 -->
@@ -2385,75 +2861,187 @@ header h1 {
             </div>
           </div>
 
-          <!-- 一般道具修改數量上限設定卡片 -->
+          <!-- 一般（免費）道具修改數量上限設定卡片 -->
           <div class="card" style="margin-bottom: 16px; background: rgba(0, 0, 0, 0.15); border: 1px solid var(--border-color); padding: 16px;">
             <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; margin-bottom: 10px;">
-              <h3 style="margin: 0; font-size: 16px;">一般道具修改數量上限設定</h3>
-              <button type="button" id="btnResetItemLimits" class="btn-secondary" style="margin: 0; padding: 4px 10px; font-size: 12px;">恢復預設上限</button>
+              <h3 style="margin: 0; font-size: 16px;">一般（免費）修改上限設定</h3>
+              <button type="button" id="btnResetItemLimits" class="btn-secondary" style="margin: 0; padding: 4px 10px; font-size: 12px;">恢復一般預設</button>
             </div>
             <p class="transplant-hint" style="margin-top: 0; margin-bottom: 14px;">
-              可調整前台「道具修改」分頁各項物資、扭蛋券與素材的可修改數量上限（前後端同步生效，需按上方「儲存系統設定」才會套用）。
+              調整一般免費版「道具修改」分頁（XP、銀券、金券）的<strong>單次可加上限</strong>（需按上方「儲存系統設定」才會套用）。
             </p>
             <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px;">
               <div>
-                <label for="adminLimit_catfood" style="font-size: 12px; color: var(--muted); display: block; margin-bottom: 4px;">貓罐頭上限</label>
-                <input type="number" id="adminLimit_catfood" min="0" value="45000" style="width: 100%; box-sizing: border-box;">
-              </div>
-              <div>
-                <label for="adminLimit_xp" style="font-size: 12px; color: var(--muted); display: block; margin-bottom: 4px;">XP 經驗值上限</label>
+                <label for="adminLimit_xp" style="font-size: 12px; color: var(--muted); display: block; margin-bottom: 4px;">XP 單次可加上限</label>
                 <input type="number" id="adminLimit_xp" min="0" value="99999999" style="width: 100%; box-sizing: border-box;">
               </div>
               <div>
-                <label for="adminLimit_np" style="font-size: 12px; color: var(--muted); display: block; margin-bottom: 4px;">NP 本能點數上限</label>
-                <input type="number" id="adminLimit_np" min="0" value="9999" style="width: 100%; box-sizing: border-box;">
-              </div>
-              <div>
-                <label for="adminLimit_leadership" style="font-size: 12px; color: var(--muted); display: block; margin-bottom: 4px;">統率力首領旗上限</label>
-                <input type="number" id="adminLimit_leadership" min="0" value="999" style="width: 100%; box-sizing: border-box;">
-              </div>
-              <div>
-                <label for="adminLimit_normal_tickets" style="font-size: 12px; color: var(--muted); display: block; margin-bottom: 4px;">銀券 Normal 上限</label>
+                <label for="adminLimit_normal_tickets" style="font-size: 12px; color: var(--muted); display: block; margin-bottom: 4px;">銀券 Normal 單次可加上限</label>
                 <input type="number" id="adminLimit_normal_tickets" min="0" value="999" style="width: 100%; box-sizing: border-box;">
               </div>
               <div>
-                <label for="adminLimit_rare_tickets" style="font-size: 12px; color: var(--muted); display: block; margin-bottom: 4px;">金券 Rare 上限</label>
+                <label for="adminLimit_rare_tickets" style="font-size: 12px; color: var(--muted); display: block; margin-bottom: 4px;">金券 Rare 單次可加上限</label>
                 <input type="number" id="adminLimit_rare_tickets" min="0" value="299" style="width: 100%; box-sizing: border-box;">
               </div>
+            </div>
+          </div>
+
+          <!-- VIP 專屬道具修改數量上限設定卡片 -->
+          <div class="card" style="margin-bottom: 16px; background: rgba(245, 158, 11, 0.08); border: 1.5px solid #F59E0B; padding: 16px;">
+            <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; margin-bottom: 10px;">
+              <h3 style="margin: 0; font-size: 16px; color: #D97706;">VIP 專屬道具修改數量上限設定</h3>
+              <button type="button" id="btnResetVipItemLimits" class="btn-secondary" style="margin: 0; padding: 4px 10px; font-size: 12px;">恢復 VIP 預設</button>
+            </div>
+            <p class="transplant-hint" style="margin-top: 0; margin-bottom: 14px;">
+              調整 VIP 會員於「進階功能」與自由輸入時可修改的安全總上限（前後端同步生效，需按上方「儲存系統設定」才會套用）。
+            </p>
+            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px;">
               <div>
-                <label for="adminLimit_platinum_tickets" style="font-size: 12px; color: var(--muted); display: block; margin-bottom: 4px;">白金券上限</label>
-                <input type="number" id="adminLimit_platinum_tickets" min="0" value="9" style="width: 100%; box-sizing: border-box;">
+                <label for="adminVipLimit_catfood" style="font-size: 12px; color: var(--muted); display: block; margin-bottom: 4px;">貓罐頭上限</label>
+                <input type="number" id="adminVipLimit_catfood" min="0" value="45000" style="width: 100%; box-sizing: border-box;">
               </div>
               <div>
-                <label for="adminLimit_platinum_shards" style="font-size: 12px; color: var(--muted); display: block; margin-bottom: 4px;">白金碎片上限</label>
-                <input type="number" id="adminLimit_platinum_shards" min="0" value="99" style="width: 100%; box-sizing: border-box;">
+                <label for="adminVipLimit_xp" style="font-size: 12px; color: var(--muted); display: block; margin-bottom: 4px;">XP 經驗值上限</label>
+                <input type="number" id="adminVipLimit_xp" min="0" value="99999999" style="width: 100%; box-sizing: border-box;">
               </div>
               <div>
-                <label for="adminLimit_legend_tickets" style="font-size: 12px; color: var(--muted); display: block; margin-bottom: 4px;">傳說券上限</label>
-                <input type="number" id="adminLimit_legend_tickets" min="0" value="4" style="width: 100%; box-sizing: border-box;">
+                <label for="adminVipLimit_np" style="font-size: 12px; color: var(--muted); display: block; margin-bottom: 4px;">NP 本能點數上限</label>
+                <input type="number" id="adminVipLimit_np" min="0" value="9999" style="width: 100%; box-sizing: border-box;">
               </div>
               <div>
-                <label for="adminLimit_battle_items" style="font-size: 12px; color: var(--muted); display: block; margin-bottom: 4px;">戰鬥道具上限</label>
-                <input type="number" id="adminLimit_battle_items" min="0" value="9999" style="width: 100%; box-sizing: border-box;">
+                <label for="adminVipLimit_leadership" style="font-size: 12px; color: var(--muted); display: block; margin-bottom: 4px;">統率力首領旗上限</label>
+                <input type="number" id="adminVipLimit_leadership" min="0" value="999" style="width: 100%; box-sizing: border-box;">
               </div>
               <div>
-                <label for="adminLimit_catamins" style="font-size: 12px; color: var(--muted); display: block; margin-bottom: 4px;">喵力達上限</label>
-                <input type="number" id="adminLimit_catamins" min="0" value="9999" style="width: 100%; box-sizing: border-box;">
+                <label for="adminVipLimit_normal_tickets" style="font-size: 12px; color: var(--muted); display: block; margin-bottom: 4px;">銀券 Normal 上限</label>
+                <input type="number" id="adminVipLimit_normal_tickets" min="0" value="999" style="width: 100%; box-sizing: border-box;">
               </div>
               <div>
-                <label for="adminLimit_catseyes" style="font-size: 12px; color: var(--muted); display: block; margin-bottom: 4px;">貓眼石上限</label>
-                <input type="number" id="adminLimit_catseyes" min="0" value="9999" style="width: 100%; box-sizing: border-box;">
+                <label for="adminVipLimit_rare_tickets" style="font-size: 12px; color: var(--muted); display: block; margin-bottom: 4px;">金券 Rare 上限</label>
+                <input type="number" id="adminVipLimit_rare_tickets" min="0" value="299" style="width: 100%; box-sizing: border-box;">
               </div>
               <div>
-                <label for="adminLimit_catfruit" style="font-size: 12px; color: var(--muted); display: block; margin-bottom: 4px;">貓薄荷上限</label>
-                <input type="number" id="adminLimit_catfruit" min="0" value="998" style="width: 100%; box-sizing: border-box;">
+                <label for="adminVipLimit_platinum_tickets" style="font-size: 12px; color: var(--muted); display: block; margin-bottom: 4px;">白金券上限</label>
+                <input type="number" id="adminVipLimit_platinum_tickets" min="0" value="9" style="width: 100%; box-sizing: border-box;">
               </div>
               <div>
-                <label for="adminLimit_base_materials" style="font-size: 12px; color: var(--muted); display: block; margin-bottom: 4px;">基地素材上限</label>
-                <input type="number" id="adminLimit_base_materials" min="0" value="9999" style="width: 100%; box-sizing: border-box;">
+                <label for="adminVipLimit_platinum_shards" style="font-size: 12px; color: var(--muted); display: block; margin-bottom: 4px;">白金碎片上限</label>
+                <input type="number" id="adminVipLimit_platinum_shards" min="0" value="99" style="width: 100%; box-sizing: border-box;">
               </div>
               <div>
-                <label for="adminLimit_talent_orbs" style="font-size: 12px; color: var(--muted); display: block; margin-bottom: 4px;">本能玉上限</label>
-                <input type="number" id="adminLimit_talent_orbs" min="0" value="998" style="width: 100%; box-sizing: border-box;">
+                <label for="adminVipLimit_legend_tickets" style="font-size: 12px; color: var(--muted); display: block; margin-bottom: 4px;">傳說券上限</label>
+                <input type="number" id="adminVipLimit_legend_tickets" min="0" value="4" style="width: 100%; box-sizing: border-box;">
+              </div>
+              <div>
+                <label for="adminVipLimit_battle_items" style="font-size: 12px; color: var(--muted); display: block; margin-bottom: 4px;">戰鬥道具上限</label>
+                <input type="number" id="adminVipLimit_battle_items" min="0" value="9999" style="width: 100%; box-sizing: border-box;">
+              </div>
+              <div>
+                <label for="adminVipLimit_catamins" style="font-size: 12px; color: var(--muted); display: block; margin-bottom: 4px;">喵力達上限</label>
+                <input type="number" id="adminVipLimit_catamins" min="0" value="9999" style="width: 100%; box-sizing: border-box;">
+              </div>
+              <div>
+                <label for="adminVipLimit_catseyes" style="font-size: 12px; color: var(--muted); display: block; margin-bottom: 4px;">貓眼石上限</label>
+                <input type="number" id="adminVipLimit_catseyes" min="0" value="9999" style="width: 100%; box-sizing: border-box;">
+              </div>
+              <div>
+                <label for="adminVipLimit_catfruit" style="font-size: 12px; color: var(--muted); display: block; margin-bottom: 4px;">貓薄荷上限</label>
+                <input type="number" id="adminVipLimit_catfruit" min="0" value="998" style="width: 100%; box-sizing: border-box;">
+              </div>
+              <div>
+                <label for="adminVipLimit_base_materials" style="font-size: 12px; color: var(--muted); display: block; margin-bottom: 4px;">基地素材上限</label>
+                <input type="number" id="adminVipLimit_base_materials" min="0" value="9999" style="width: 100%; box-sizing: border-box;">
+              </div>
+              <div>
+                <label for="adminVipLimit_talent_orbs" style="font-size: 12px; color: var(--muted); display: block; margin-bottom: 4px;">本能玉上限</label>
+                <input type="number" id="adminVipLimit_talent_orbs" min="0" value="998" style="width: 100%; box-sizing: border-box;">
+              </div>
+            </div>
+          </div>
+
+          <!-- 進階功能細項開關設定卡片 -->
+          <div class="card" id="adminAdvancedFeatureTogglesCard" style="margin-bottom: 16px; background: rgba(16, 185, 129, 0.06); border: 1.5px solid #10B981; padding: 16px;">
+            <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; margin-bottom: 10px;">
+              <h3 style="margin: 0; font-size: 16px; color: #059669;">進階功能細項開關（控制前台顯示與可用項目）</h3>
+              <div style="display: flex; gap: 6px; flex-wrap: wrap;">
+                <button type="button" id="btnEnableAllAdvFeatures" class="btn-secondary" style="margin: 0; padding: 4px 10px; font-size: 12px;">全部開啟</button>
+                <button type="button" id="btnDisableAllAdvFeatures" class="btn-secondary" style="margin: 0; padding: 4px 10px; font-size: 12px;">全部關閉</button>
+                <button type="button" id="btnResetAdvFeatures" class="btn-secondary" style="margin: 0; padding: 4px 10px; font-size: 12px;">恢復預設</button>
+              </div>
+            </div>
+            <p class="transplant-hint" style="margin-top: 0; margin-bottom: 14px;">
+              關閉任何項目後，使用者前台「進階功能」畫面會立即隱藏該項目（若整個分類都關閉，該分類卡片也會自動隱藏），且後端 API 亦會同步阻擋修改（需按上方「儲存系統設定」才會套用）。
+            </p>
+            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px;">
+              <div style="border: 1px solid var(--border-color); border-radius: 8px; padding: 10px; background: rgba(255,255,255,0.04);">
+                <div style="font-weight: 800; font-size: 13px; margin-bottom: 8px; color: var(--text-color);">進階資源與自由輸入</div>
+                <div style="display: flex; flex-direction: column; gap: 6px; font-size: 13px;">
+                  <label style="display:flex;align-items:center;gap:6px;cursor:pointer;"><input type="checkbox" id="adminAdvToggle_catfood" checked> <span>貓罐頭</span></label>
+                  <label style="display:flex;align-items:center;gap:6px;cursor:pointer;"><input type="checkbox" id="adminAdvToggle_xp" checked> <span>XP 經驗值 (自由輸入)</span></label>
+                  <label style="display:flex;align-items:center;gap:6px;cursor:pointer;"><input type="checkbox" id="adminAdvToggle_np" checked> <span>NP 本能點數</span></label>
+                  <label style="display:flex;align-items:center;gap:6px;cursor:pointer;"><input type="checkbox" id="adminAdvToggle_leadership" checked> <span>統率力首領旗</span></label>
+                  <label style="display:flex;align-items:center;gap:6px;cursor:pointer;"><input type="checkbox" id="adminAdvToggle_normal_tickets" checked> <span>銀券 Normal (自由輸入)</span></label>
+                  <label style="display:flex;align-items:center;gap:6px;cursor:pointer;"><input type="checkbox" id="adminAdvToggle_rare_tickets" checked> <span>金券 Rare (自由輸入)</span></label>
+                  <label style="display:flex;align-items:center;gap:6px;cursor:pointer;"><input type="checkbox" id="adminAdvToggle_platinum_tickets" checked> <span>白金券</span></label>
+                  <label style="display:flex;align-items:center;gap:6px;cursor:pointer;"><input type="checkbox" id="adminAdvToggle_platinum_shards" checked> <span>白金碎片</span></label>
+                  <label style="display:flex;align-items:center;gap:6px;cursor:pointer;"><input type="checkbox" id="adminAdvToggle_legend_tickets" checked> <span>傳說券</span></label>
+                </div>
+              </div>
+
+              <div style="border: 1px solid var(--border-color); border-radius: 8px; padding: 10px; background: rgba(255,255,255,0.04);">
+                <div style="font-weight: 800; font-size: 13px; margin-bottom: 8px; color: var(--text-color);">各類素材與道具</div>
+                <div style="display: flex; flex-direction: column; gap: 6px; font-size: 13px;">
+                  <label style="display:flex;align-items:center;gap:6px;cursor:pointer;"><input type="checkbox" id="adminAdvToggle_battle_items" checked> <span>戰鬥道具</span></label>
+                  <label style="display:flex;align-items:center;gap:6px;cursor:pointer;"><input type="checkbox" id="adminAdvToggle_catamins" checked> <span>喵力達</span></label>
+                  <label style="display:flex;align-items:center;gap:6px;cursor:pointer;"><input type="checkbox" id="adminAdvToggle_catseyes" checked> <span>貓眼石</span></label>
+                  <label style="display:flex;align-items:center;gap:6px;cursor:pointer;"><input type="checkbox" id="adminAdvToggle_catfruit" checked> <span>貓薄荷</span></label>
+                  <label style="display:flex;align-items:center;gap:6px;cursor:pointer;"><input type="checkbox" id="adminAdvToggle_base_materials" checked> <span>基地素材</span></label>
+                  <label style="display:flex;align-items:center;gap:6px;cursor:pointer;"><input type="checkbox" id="adminAdvToggle_talent_orbs" checked> <span>本能玉</span></label>
+                </div>
+              </div>
+
+              <div style="border: 1px solid var(--border-color); border-radius: 8px; padding: 10px; background: rgba(255,255,255,0.04);">
+                <div style="font-weight: 800; font-size: 13px; margin-bottom: 8px; color: var(--text-color);">關卡解鎖</div>
+                <div style="display: flex; flex-direction: column; gap: 6px; font-size: 13px;">
+                  <label style="display:flex;align-items:center;gap:6px;cursor:pointer;"><input type="checkbox" id="adminAdvToggle_clear_tutorial" checked> <span>清除新手教學</span></label>
+                  <label style="display:flex;align-items:center;gap:6px;cursor:pointer;"><input type="checkbox" id="adminAdvToggle_clear_world" checked> <span>清除世界篇 (1–3 章)</span></label>
+                  <label style="display:flex;align-items:center;gap:6px;cursor:pointer;"><input type="checkbox" id="adminAdvToggle_clear_future" checked> <span>清除未來篇 (1–3 章)</span></label>
+                  <label style="display:flex;align-items:center;gap:6px;cursor:pointer;"><input type="checkbox" id="adminAdvToggle_clear_cosmos" checked> <span>清除宇宙篇 (1–3 章)</span></label>
+                  <label style="display:flex;align-items:center;gap:6px;cursor:pointer;"><input type="checkbox" id="adminAdvToggle_clear_aku" checked> <span>清除魔界 (Aku Realm)</span></label>
+                </div>
+              </div>
+
+              <div style="border: 1px solid var(--border-color); border-radius: 8px; padding: 10px; background: rgba(255,255,255,0.04);">
+                <div style="font-weight: 800; font-size: 13px; margin-bottom: 8px; color: var(--text-color);">主線進度</div>
+                <div style="display: flex; flex-direction: column; gap: 6px; font-size: 13px;">
+                  <label style="display:flex;align-items:center;gap:6px;cursor:pointer;"><input type="checkbox" id="adminAdvToggle_max_treasures_world" checked> <span>世界篇滿金寶 (1-3 章)</span></label>
+                  <label style="display:flex;align-items:center;gap:6px;cursor:pointer;"><input type="checkbox" id="adminAdvToggle_max_treasures_future" checked> <span>未來篇滿金寶 (1-3 章)</span></label>
+                  <label style="display:flex;align-items:center;gap:6px;cursor:pointer;"><input type="checkbox" id="adminAdvToggle_max_treasures_cosmos" checked> <span>宇宙篇滿金寶 (1-3 章)</span></label>
+                  <label style="display:flex;align-items:center;gap:6px;cursor:pointer;"><input type="checkbox" id="adminAdvToggle_unlock_medals" checked> <span>解鎖全獎章成就</span></label>
+                </div>
+              </div>
+
+              <div style="border: 1px solid var(--border-color); border-radius: 8px; padding: 10px; background: rgba(255,255,255,0.04);">
+                <div style="font-weight: 800; font-size: 13px; margin-bottom: 8px; color: var(--text-color);">貓咪全項套餐</div>
+                <div style="display: flex; flex-direction: column; gap: 6px; font-size: 13px;">
+                  <label style="display:flex;align-items:center;gap:6px;cursor:pointer;"><input type="checkbox" id="adminAdvToggle_unlock_all_cats" checked> <span>全貓獲得 (EX–傳說)</span></label>
+                  <label style="display:flex;align-items:center;gap:6px;cursor:pointer;"><input type="checkbox" id="adminAdvToggle_max_level" checked> <span>等級全滿 (含加值)</span></label>
+                  <label style="display:flex;align-items:center;gap:6px;cursor:pointer;"><input type="checkbox" id="adminAdvToggle_true_form" checked> <span>全形態解鎖 (三階)</span></label>
+                  <label style="display:flex;align-items:center;gap:6px;cursor:pointer;"><input type="checkbox" id="adminAdvToggle_fourth_form" checked> <span>全形態解鎖 (四階)</span></label>
+                  <label style="display:flex;align-items:center;gap:6px;cursor:pointer;"><input type="checkbox" id="adminAdvToggle_max_talents" checked> <span>全本能滿等</span></label>
+                </div>
+              </div>
+
+              <div style="border: 1px solid var(--border-color); border-radius: 8px; padding: 10px; background: rgba(255,255,255,0.04);">
+                <div style="font-weight: 800; font-size: 13px; margin-bottom: 8px; color: var(--text-color);">特定貓咪 / 加碼多多 / 其他</div>
+                <div style="display: flex; flex-direction: column; gap: 6px; font-size: 13px;">
+                  <label style="display:flex;align-items:center;gap:6px;cursor:pointer;"><input type="checkbox" id="adminAdvToggle_cats_batch" checked> <span>獲得特定貓咪 (批次)</span></label>
+                  <label style="display:flex;align-items:center;gap:6px;cursor:pointer;"><input type="checkbox" id="adminAdvToggle_max_gamatoto" checked> <span>加碼多多等級 130 + 滿經驗</span></label>
+                  <label style="display:flex;align-items:center;gap:6px;cursor:pointer;"><input type="checkbox" id="adminAdvToggle_best_members" checked> <span>全隊員替換為【傳說級別】(10位)</span></label>
+                  <label style="display:flex;align-items:center;gap:6px;cursor:pointer;"><input type="checkbox" id="adminAdvToggle_labyrinth_medals" checked> <span>地下迷宮獎牌</span></label>
+                  <label style="display:flex;align-items:center;gap:6px;cursor:pointer;"><input type="checkbox" id="adminAdvToggle_play_time" checked> <span>遊戲時數 (小時)</span></label>
+                  <label style="display:flex;align-items:center;gap:6px;cursor:pointer;"><input type="checkbox" id="adminAdvToggle_gold_pass_renewal" checked> <span>黃金會員續費次數</span></label>
+                </div>
               </div>
             </div>
           </div>
@@ -2480,6 +3068,10 @@ header h1 {
                 </div>
               </div>
               <small style="color: var(--muted);">每日午夜 (UTC+8 台灣時間 00:00) 自動切日歸零。計數以存檔詢問碼 (Inquiry Code) 為準。</small>
+              <div style="margin-top: 10px;">
+                <label for="adminVipIgUrl" style="font-size: 12px; color: var(--muted); display: block; margin-bottom: 4px;">VIP 購買私訊 IG 連結（顯示於 VIP 彈窗）</label>
+                <input type="text" id="adminVipIgUrl" value="https://www.instagram.com/meom.9423966" placeholder="https://www.instagram.com/..." style="width: 100%; box-sizing: border-box;">
+              </div>
             </div>
           </div>
 
@@ -2500,6 +3092,75 @@ header h1 {
                 </thead>
                 <tbody id="todayUsageTableBody">
                   <tr><td colspan="3" style="text-align: center; color: var(--muted); padding: 14px;">載入中...</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <!-- 分頁 5：VIP 序號管理 -->
+        <div id="admin-vip-view" class="hidden">
+          <div class="card" style="margin-bottom: 16px; background: rgba(0, 0, 0, 0.15); border: 1px solid var(--border-color); padding: 16px;">
+            <h3 style="margin-top: 0; margin-bottom: 10px; font-size: 16px;">生成 VIP 通行序號</h3>
+            <p class="transplant-hint" style="margin-top: 0; margin-bottom: 10px;">
+              可自訂有效天數、每日可用次數與總次數上限。使用者於首頁「升級 VIP」或「維護彈窗」輸入序號後，即可在有效期間內解鎖進階功能、提高上限，並於維護／暫停期間直接通行。
+            </p>
+            <div style="display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 12px;">
+              <button type="button" id="btnPresetVip1Day" class="btn-secondary" style="margin: 0; padding: 5px 12px; font-size: 12px; font-weight: 700;">套用：單日體驗卡 ($100｜1天/2次/每日不限/綁1)</button>
+              <button type="button" id="btnPresetVip7Day" class="btn-secondary" style="margin: 0; padding: 5px 12px; font-size: 12px; font-weight: 700;">套用：七日體驗卡 ($300｜7天/14次/每日不限/綁1)</button>
+            </div>
+            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px; margin-bottom: 14px;">
+              <div>
+                <label for="adminVipValidDays" style="font-size: 12px; color: var(--muted); display: block; margin-bottom: 4px;">有效天數（0 = 永久）</label>
+                <input type="number" id="adminVipValidDays" min="0" value="30" style="width: 100%; box-sizing: border-box;">
+              </div>
+              <div>
+                <label for="adminVipDailyLimit" style="font-size: 12px; color: var(--muted); display: block; margin-bottom: 4px;">每日次數上限（0 = 不限）</label>
+                <input type="number" id="adminVipDailyLimit" min="0" value="0" style="width: 100%; box-sizing: border-box;">
+              </div>
+              <div>
+                <label for="adminVipMaxTotal" style="font-size: 12px; color: var(--muted); display: block; margin-bottom: 4px;">總可用次數（0 = 不限）</label>
+                <input type="number" id="adminVipMaxTotal" min="0" value="0" style="width: 100%; box-sizing: border-box;">
+              </div>
+              <div>
+                <label for="adminVipMaxInquiries" style="font-size: 12px; color: var(--muted); display: block; margin-bottom: 4px;">最多綁定帳號數（0 = 不限）</label>
+                <input type="number" id="adminVipMaxInquiries" min="0" value="1" style="width: 100%; box-sizing: border-box;">
+              </div>
+              <div style="grid-column: 1 / -1;">
+                <label for="adminVipNote" style="font-size: 12px; color: var(--muted); display: block; margin-bottom: 4px;">備註（選填，例如買家 IG 帳號）</label>
+                <input type="text" id="adminVipNote" placeholder="例如：@buyer_ig 或 月卡方案" style="width: 100%; box-sizing: border-box;">
+              </div>
+            </div>
+            <div style="display: flex; align-items: center; gap: 12px; flex-wrap: wrap;">
+              <button type="button" id="btnGenerateVipCode" class="btn-primary" style="margin: 0; background: linear-gradient(135deg, #F59E0B, #D97706);">生成 VIP 序號</button>
+              <div id="adminVipGeneratedBox" class="hidden" style="display: inline-flex; align-items: center; gap: 8px; padding: 6px 12px; border-radius: 8px; background: rgba(16, 185, 129, 0.15); border: 1px solid #10B981;">
+                <span style="font-weight: 800; color: #10B981;" id="adminVipGeneratedText"></span>
+                <button type="button" id="btnCopyGeneratedVip" class="btn-secondary" style="margin: 0; padding: 3px 8px; font-size: 12px;">複製</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="card" style="background: rgba(0, 0, 0, 0.15); border: 1px solid var(--border-color); padding: 16px;">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;">
+              <h3 style="margin: 0; font-size: 16px;">已生成 VIP 序號清單</h3>
+              <button type="button" id="btnRefreshVipCodes" class="btn-secondary" style="margin: 0; padding: 4px 10px; font-size: 12px;">重新整理</button>
+            </div>
+            <div class="vip-admin-table-wrap" style="max-height: 360px; overflow: auto;">
+              <table class="vip-admin-table">
+                <thead>
+                  <tr style="border-bottom: 1px solid var(--border-color); text-align: left; color: var(--muted);">
+                    <th style="padding: 6px 8px;">序號</th>
+                    <th style="padding: 6px 8px;">狀態</th>
+                    <th style="padding: 6px 8px;">開啟時間</th>
+                    <th style="padding: 6px 8px;">有效期限</th>
+                    <th style="padding: 6px 8px;">每日 / 總次數</th>
+                    <th style="padding: 6px 8px;">綁定帳號</th>
+                    <th style="padding: 6px 8px;">備註</th>
+                    <th style="padding: 6px 8px;">操作</th>
+                  </tr>
+                </thead>
+                <tbody id="adminVipTableBody">
+                  <tr><td colspan="8" style="text-align: center; color: var(--muted); padding: 16px;">載入中...</td></tr>
                 </tbody>
               </table>
             </div>
@@ -2526,6 +3187,13 @@ header h1 {
             <line x1="17.5" y1="6.5" x2="17.51" y2="6.5"></line>
           </svg>
           <span>Instagram</span>
+        </a>
+        <span class="footer-sep">|</span>
+        <a href="https://lin.ee/z2kFpfOS" target="_blank" rel="noopener noreferrer" class="footer-link">
+          <svg class="footer-line-icon" width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+            <path d="M19.365 9.863c.349 0 .63.285.63.631 0 .345-.281.63-.63.63H17.61v1.125h1.755c.349 0 .63.283.63.63 0 .344-.281.629-.63.629h-2.386c-.345 0-.627-.285-.627-.629V8.108c0-.345.282-.63.627-.63h2.386c.349 0 .63.285.63.63 0 .349-.281.63-.63.63H17.61v1.125h1.755zm-3.855 3.016c0 .27-.174.51-.432.596-.064.021-.133.031-.199.031-.211 0-.391-.09-.51-.25l-2.443-3.317v2.94c0 .344-.279.629-.631.629-.346 0-.626-.285-.626-.629V8.108c0-.27.173-.51.43-.595.06-.023.136-.033.194-.033.195 0 .375.104.495.254l2.462 3.33V8.108c0-.345.282-.63.63-.63.345 0 .63.285.63.63v4.771zm-5.741 0c0 .344-.282.629-.631.629-.345 0-.627-.285-.627-.629V8.108c0-.345.282-.63.627-.63.349 0 .631.285.631.63v4.771zm-2.466.629H4.917c-.345 0-.63-.285-.63-.629V8.108c0-.345.285-.63.63-.63.348 0 .63.285.63.63v4.141h1.756c.348 0 .629.283.629.63 0 .344-.281.629-.629.629M24 10.314C24 4.943 18.615.572 12 .572S0 4.943 0 10.314c0 4.811 4.27 8.842 10.035 9.608.391.082.923.258 1.058.59.12.301.079.766.038 1.08l-.164 1.02c-.045.301-.24 1.186 1.049.645 1.291-.539 6.916-4.078 9.436-6.975C23.176 14.393 24 12.458 24 10.314"/>
+          </svg>
+          <span>LINE 官方帳號</span>
         </a>
         <span class="footer-sep">|</span>
         <a href="https://ko-fi.com/thomas950321" target="_blank" rel="noopener noreferrer" class="footer-link">
@@ -2634,11 +3302,30 @@ header h1 {
           </span>
         </a>
       </nav>
+      <!-- 側邊欄 VIP 方案詳細內容 -->
+      <div class="nav-drawer-vip-box">
+        <div class="nav-drawer-vip-title">
+          <svg class="vip-paw-icon" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="12" cy="14.8" r="5.6"/><circle cx="5.8" cy="8.2" r="2.4"/><circle cx="12" cy="5.2" r="2.7"/><circle cx="18.2" cy="8.2" r="2.4"/></svg>
+          <span>VIP 會員方案說明</span>
+        </div>
+        <div class="nav-drawer-vip-item">
+          <div class="nav-drawer-vip-item-head">
+            <span>單日體驗卡</span>
+            <span class="nav-drawer-vip-price">NT$ 100</span>
+          </div>
+          <div>有效期限：1 天｜總可用：2 次<br>每日次數：不限｜限綁 1 個帳號</div>
+        </div>
+        <div class="nav-drawer-vip-item" style="border-color: #F59E0B; background: #FFFFFF;">
+          <div class="nav-drawer-vip-item-head">
+            <span>七日體驗卡 <span style="font-size:10px;background:#F59E0B;color:#fff;padding:1px 6px;border-radius:999px;margin-left:3px;">推薦</span></span>
+            <span class="nav-drawer-vip-price">NT$ 300</span>
+          </div>
+          <div>有效期限：7 天｜總可用：14 次<br>每日次數：不限｜限綁 1 個帳號</div>
+        </div>
+        <button type="button" id="btnNavDrawerOpenVip" class="nav-drawer-vip-cta">前往私訊 IG / 輸入序號</button>
+      </div>
       <div class="nav-drawer-footer">
         <div class="nav-drawer-install-wrap">
-          <div class="nav-drawer-install-deco" aria-hidden="true">
-            <img src="/static/images/install_cats.webp" alt="">
-          </div>
           <a href="javascript:void(0);" id="btnInstallPwaDrawer" class="nav-drawer-install-btn" data-i18n="footer_install_app">
             安裝 App
           </a>
@@ -2771,8 +3458,122 @@ header h1 {
         <div class="legal-modal-body" style="padding: 16px 8px;">
           <p id="systemAlertMessage" style="font-size: 15px; line-height: 1.6; color: var(--text-color); margin: 0; white-space: pre-wrap; word-break: break-word;"></p>
         </div>
+        <div class="legal-modal-footer" style="justify-content: center; gap: 10px; flex-wrap: wrap;">
+          <button type="button" id="btnAlertEnterVip" class="btn-primary hidden" style="margin: 0; min-width: 150px;">輸入 VIP 序號</button>
+          <button type="button" id="btnCloseSystemAlert" class="btn-primary" style="margin: 0; min-width: 150px;">我知道了</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 升級 VIP 會員與序號驗證彈窗 -->
+    <div id="vipUpgradeModal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="vipUpgradeTitle">
+      <div class="modal-content legal-modal-content" style="max-width: 480px; text-align: center;">
+        <div class="legal-modal-header" style="justify-content: center; flex-direction: column; align-items: center;">
+          <div class="hero-top-indicator" aria-hidden="true" style="margin-bottom: 8px; background: linear-gradient(135deg, #F59E0B, #D97706);"></div>
+          <h2 id="vipUpgradeTitle" class="legal-modal-title" style="margin: 0;"><span id="vipUpgradeTitleText">升級 VIP 會員專屬特權</span></h2>
+        </div>
+        <div class="legal-modal-body" style="padding: 12px 6px;">
+          <!-- 已啟用 VIP 時顯示的即時狀態卡 -->
+          <div id="vipLiveStatusCard" class="hidden" style="text-align: left; background: #ECFDF5; border: 2px solid #10B981; border-radius: 12px; padding: 14px; margin-bottom: 14px;">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; gap: 8px; flex-wrap: wrap;">
+              <span style="font-size: 14px; font-weight: 900; color: #065F46; display: inline-flex; align-items: center; gap: 6px;">
+                <svg class="vip-paw-icon" width="16" height="16" style="color: #059669;" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="12" cy="14.8" r="5.6"/><circle cx="5.8" cy="8.2" r="2.4"/><circle cx="12" cy="5.2" r="2.7"/><circle cx="18.2" cy="8.2" r="2.4"/></svg>
+                <span>目前使用中序號</span>
+              </span>
+              <span id="vipLiveCodeBadge" style="font-family: monospace; font-size: 13px; font-weight: 900; color: #047857; background: #FFFFFF; border: 1px solid #6EE7B7; border-radius: 6px; padding: 2px 8px;">---</span>
+            </div>
+            <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; font-size: 13px; color: #065F46;">
+              <div style="background: rgba(255,255,255,0.85); border-radius: 8px; padding: 8px 10px;">
+                <div style="font-size: 11px; color: #047857; font-weight: 700;">今日剩餘次數</div>
+                <div id="vipLiveTodayRemain" style="font-size: 15px; font-weight: 900; margin-top: 2px;">--</div>
+              </div>
+              <div style="background: rgba(255,255,255,0.85); border-radius: 8px; padding: 8px 10px;">
+                <div style="font-size: 11px; color: #047857; font-weight: 700;">開啟時間</div>
+                <div id="vipLiveCreatedAt" style="font-size: 13px; font-weight: 900; margin-top: 2px;">--</div>
+              </div>
+              <div style="background: rgba(255,255,255,0.85); border-radius: 8px; padding: 8px 10px;">
+                <div style="font-size: 11px; color: #047857; font-weight: 700;">有效期限</div>
+                <div id="vipLiveExpires" style="font-size: 13px; font-weight: 900; margin-top: 2px;">--</div>
+              </div>
+              <div style="background: rgba(255,255,255,0.85); border-radius: 8px; padding: 8px 10px;">
+                <div style="font-size: 11px; color: #047857; font-weight: 700;">累計 / 總次數</div>
+                <div id="vipLiveTotalUses" style="font-size: 13px; font-weight: 900; margin-top: 2px;">--</div>
+              </div>
+              <div style="background: rgba(255,255,255,0.85); border-radius: 8px; padding: 8px 10px;">
+                <div style="font-size: 11px; color: #047857; font-weight: 700;">已綁定帳號數</div>
+                <div id="vipLiveBoundCount" style="font-size: 13px; font-weight: 900; margin-top: 2px;">--</div>
+              </div>
+            </div>
+          </div>
+
+          <ul id="vipModalPerksList" class="vip-modal-perks" style="list-style: none;">
+            <li style="display: flex; align-items: flex-start; gap: 7px;"><svg class="vip-paw-icon" width="15" height="15" style="margin-top: 3px;" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="12" cy="14.8" r="5.6"/><circle cx="5.8" cy="8.2" r="2.4"/><circle cx="12" cy="5.2" r="2.7"/><circle cx="18.2" cy="8.2" r="2.4"/></svg><span><strong>解鎖每日次數上限：</strong>解除免費版每日使用限制，想改幾次自己選</span></li>
+            <li style="display: flex; align-items: flex-start; gap: 7px;"><svg class="vip-paw-icon" width="15" height="15" style="margin-top: 3px;" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="12" cy="14.8" r="5.6"/><circle cx="5.8" cy="8.2" r="2.4"/><circle cx="12" cy="5.2" r="2.7"/><circle cx="18.2" cy="8.2" r="2.4"/></svg><span><strong>解鎖道具修改上限：</strong>解除免費版道具上限限制，包含進階功能的道具一次拿滿</span></li>
+            <li style="display: flex; align-items: flex-start; gap: 7px;"><svg class="vip-paw-icon" width="15" height="15" style="margin-top: 3px;" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="12" cy="14.8" r="5.6"/><circle cx="5.8" cy="8.2" r="2.4"/><circle cx="12" cy="5.2" r="2.7"/><circle cx="18.2" cy="8.2" r="2.4"/></svg><span><strong>解鎖更多進階功能：</strong>開放更多進階功能，罐頭、貓薄荷、本能珠、全貓解鎖等等</span></li>
+            <li style="display: flex; align-items: flex-start; gap: 7px;"><svg class="vip-paw-icon" width="15" height="15" style="margin-top: 3px;" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="12" cy="14.8" r="5.6"/><circle cx="5.8" cy="8.2" r="2.4"/><circle cx="12" cy="5.2" r="2.7"/><circle cx="18.2" cy="8.2" r="2.4"/></svg><span><strong>解鎖帳號防封檢測：</strong>修改時順便檢查帳號風險及異常項目，用得更安心</span></li>
+            <li style="display: flex; align-items: flex-start; gap: 7px;"><svg class="vip-paw-icon" width="15" height="15" style="margin-top: 3px;" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="12" cy="14.8" r="5.6"/><circle cx="5.8" cy="8.2" r="2.4"/><circle cx="12" cy="5.2" r="2.7"/><circle cx="18.2" cy="8.2" r="2.4"/></svg><span><strong>暫停開放期間免等待：</strong>伺服器暫停開放時，VIP 序號可直接通行使用</span></li>
+          </ul>
+
+          <div id="vipPlansBox" class="vip-plans-grid">
+            <div class="vip-plan-card">
+              <div class="vip-plan-name">單日體驗卡</div>
+              <div class="vip-plan-price">NT$ 100</div>
+              <ul class="vip-plan-meta">
+                <li>有效天數：1 天</li>
+                <li>可用總次數：2 次</li>
+                <li>每日次數：不限</li>
+                <li>綁定帳號：限 1 組</li>
+              </ul>
+            </div>
+            <div class="vip-plan-card recommended">
+              <span class="vip-plan-badge">推薦划算</span>
+              <div class="vip-plan-name">七日體驗卡</div>
+              <div class="vip-plan-price">NT$ 300</div>
+              <ul class="vip-plan-meta">
+                <li>有效天數：7 天</li>
+                <li>可用總次數：14 次</li>
+                <li>每日次數：不限</li>
+                <li>綁定帳號：限 1 組</li>
+              </ul>
+            </div>
+          </div>
+
+          <div id="vipPromoBuyBox" style="background: rgba(236, 72, 153, 0.06); border: 1.5px dashed #EC4899; border-radius: 10px; padding: 12px; margin-bottom: 14px;">
+            <p style="font-size: 14px; font-weight: 800; color: #9D174D; margin: 0 0 8px 0;">
+              欲購買或開通 VIP 會員，請私訊 Instagram 或 LINE 官方帳號聯繫取得專屬序號！
+            </p>
+            <div class="vip-cta-group">
+              <a id="btnVipIgLink" href="https://www.instagram.com/meom.9423966" target="_blank" rel="noopener noreferrer" class="btn-ig-cta">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <rect x="2" y="2" width="20" height="20" rx="5" ry="5"></rect>
+                  <path d="M16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37z"></path>
+                  <line x1="17.5" y1="6.5" x2="17.51" y2="6.5"></line>
+                </svg>
+                <span>前往私訊 IG 購買 / 詢問</span>
+              </a>
+              <a id="btnVipLineLink" href="https://lin.ee/z2kFpfOS" target="_blank" rel="noopener noreferrer" class="btn-line-cta">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                  <path d="M19.365 9.863c.349 0 .63.285.63.631 0 .345-.281.63-.63.63H17.61v1.125h1.755c.349 0 .63.283.63.63 0 .344-.281.629-.63.629h-2.386c-.345 0-.627-.285-.627-.629V8.108c0-.345.282-.63.627-.63h2.386c.349 0 .63.285.63.63 0 .349-.281.63-.63.63H17.61v1.125h1.755zm-3.855 3.016c0 .27-.174.51-.432.596-.064.021-.133.031-.199.031-.211 0-.391-.09-.51-.25l-2.443-3.317v2.94c0 .344-.279.629-.631.629-.346 0-.626-.285-.626-.629V8.108c0-.27.173-.51.43-.595.06-.023.136-.033.194-.033.195 0 .375.104.495.254l2.462 3.33V8.108c0-.345.282-.63.63-.63.345 0 .63.285.63.63v4.771zm-5.741 0c0 .344-.282.629-.631.629-.345 0-.627-.285-.627-.629V8.108c0-.345.282-.63.627-.63.349 0 .631.285.631.63v4.771zm-2.466.629H4.917c-.345 0-.63-.285-.63-.629V8.108c0-.345.285-.63.63-.63.348 0 .63.285.63.63v4.141h1.756c.348 0 .629.283.629.63 0 .344-.281.629-.629.629M24 10.314C24 4.943 18.615.572 12 .572S0 4.943 0 10.314c0 4.811 4.27 8.842 10.035 9.608.391.082.923.258 1.058.59.12.301.079.766.038 1.08l-.164 1.02c-.045.301-.24 1.186 1.049.645 1.291-.539 6.916-4.078 9.436-6.975C23.176 14.393 24 12.458 24 10.314"/>
+                </svg>
+                <span>前往私訊 LINE 官方帳號</span>
+              </a>
+            </div>
+          </div>
+
+          <div style="text-align: left; border-top: 1px solid var(--border-color); padding-top: 12px;">
+            <label for="vipCodeInput" style="display: block; font-size: 13px; font-weight: 800; margin-bottom: 6px; color: var(--text-color);">已有 VIP 序號？立即輸入啟用：</label>
+            <div style="display: flex; gap: 8px; align-items: center;">
+              <input type="text" id="vipCodeInput" placeholder="輸入序號（例如 BCVIP-XXXX-XXXX）" style="flex: 1; padding: 9px 12px; border-radius: 8px; border: 1.5px solid var(--border-color); font-size: 14px; text-transform: uppercase;">
+              <button type="button" id="btnVerifyVipCode" class="btn-secondary" style="margin: 0; padding: 9px 16px; white-space: nowrap;">驗證啟用</button>
+            </div>
+            <div id="vipVerifyStatusMsg" style="font-size: 12px; margin-top: 6px; min-height: 18px;"></div>
+            <div id="vipActiveActionsRow" class="hidden" style="margin-top: 6px; display: flex; justify-content: flex-end;">
+              <button type="button" id="btnClearVipCode" class="btn-secondary" style="margin: 0; padding: 4px 10px; font-size: 12px;">登出會員</button>
+            </div>
+          </div>
+        </div>
         <div class="legal-modal-footer" style="justify-content: center;">
-          <button type="button" id="btnCloseSystemAlert" class="btn-primary" style="margin: 0; min-width: 140px;">我知道了</button>
+          <button type="button" id="btnCloseVipModal" class="btn-secondary" style="margin: 0; min-width: 120px;">關閉</button>
         </div>
       </div>
     </div>
@@ -2811,7 +3612,7 @@ header h1 {
   </div>
 
   <script src="/static/i18n.js?v=1.2"></script>
-  <script src="/static/app.js?v=3.1"></script>
+  <script src="/static/app.js?v=3.13"></script>
 </body>
 
 </html>

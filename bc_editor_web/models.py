@@ -39,6 +39,7 @@ class SaveLogin(BaseModel):
     confirmation_code: str
     country_code: str = "en"
     game_version: str = "15.5.0"
+    vip_code: Optional[str] = None
 
     @field_validator("transfer_code")
     @classmethod
@@ -109,10 +110,13 @@ class RestoreRequest(BaseModel):
 class ItemUpdate(BaseModel):
     catfood: Optional[int] = None
     xp: Optional[int] = None
+    xp_add: Optional[int] = None
     np: Optional[int] = None
     leadership: Optional[int] = None
     normal_tickets: Optional[int] = None
+    normal_tickets_add: Optional[int] = None
     rare_tickets: Optional[int] = None
+    rare_tickets_add: Optional[int] = None
     platinum_tickets: Optional[int] = None
     legend_tickets: Optional[int] = None
     platinum_shards: Optional[int] = None
@@ -226,4 +230,24 @@ class SystemSettingsUpdateRequest(BaseModel):
     welcome_popup_enabled: Optional[bool] = False
     welcome_popup_title: Optional[str] = None
     welcome_popup_message: Optional[str] = None
+    vip_ig_url: Optional[str] = None
     item_limits: Optional[Dict[str, int]] = None
+    vip_item_limits: Optional[Dict[str, int]] = None
+    advanced_feature_toggles: Optional[Dict[str, bool]] = None
+
+    @field_validator("vip_ig_url", mode="before")
+    @classmethod
+    def check_vip_ig_url(cls, v: Any) -> Optional[str]:
+        if v is None:
+            return None
+        return validate_safe_url(v)
+
+class VipVerifyRequest(BaseModel):
+    vip_code: str
+
+class VipGenerateRequest(BaseModel):
+    valid_days: int = 30
+    daily_limit: int = 10
+    max_total_uses: int = 0
+    max_inquiries: int = 1
+    note: str = ""

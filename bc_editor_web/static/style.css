@@ -35,6 +35,7 @@
 
 * {
     box-sizing: border-box;
+    -webkit-tap-highlight-color: transparent;
 }
 
 body {
@@ -844,6 +845,8 @@ html, body {
     user-select: none;
     -webkit-user-select: none;
     -webkit-touch-callout: none;
+    -webkit-tap-highlight-color: transparent;
+    outline: none;
     transition: transform 0.25s ease, filter 0.25s ease;
 }
 

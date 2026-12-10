@@ -567,20 +567,29 @@ document.addEventListener('DOMContentLoaded', () => {
         platinum_shards: true,
         legend_tickets: true,
         battle_items: true,
+        battle_items_endless: true,
         catamins: true,
         catseyes: true,
         catfruit: true,
         base_materials: true,
         talent_orbs: true,
+        event_tickets: true,
         clear_tutorial: true,
         clear_world: true,
         clear_future: true,
         clear_cosmos: true,
         clear_aku: true,
+        unlock_aku_realm: true,
+        clear_sol: true,
+        clear_uncanny: true,
+        clear_zero_legends: true,
+        clear_event_stages: true,
+        clear_outbreaks: true,
         max_treasures_world: true,
         max_treasures_future: true,
         max_treasures_cosmos: true,
         unlock_medals: true,
+        unlock_enemy_guide: true,
         unlock_all_cats: true,
         max_level: true,
         true_form: true,
@@ -590,6 +599,8 @@ document.addEventListener('DOMContentLoaded', () => {
         max_all_tech: true,
         max_gamatoto: true,
         best_members: true,
+        cat_shrine: true,
+        ototo_cannons: true,
         labyrinth_medals: true,
         play_time: true,
         gold_pass_renewal: true
@@ -827,7 +838,12 @@ document.addEventListener('DOMContentLoaded', () => {
         '戰鬥道具': ['加速', '寶物雷達', '土豪貓', '貓咪電腦', '洞悉先機', '狙擊手'],
         '喵力達': ['喵力達【A】', '喵力達【B】', '喵力達【C】'],
         '貓眼石': ['EX', '稀有', '激稀有', '超激稀有', '傳說', '闇'],
-        '基地素材': ['紅磚', '羽毛', '備長炭', '鋼製齒輪', '黃金', '宇宙石', '神祕骨頭', '菊石'],
+        '基地素材': [
+            '紅磚', '羽毛', '備長炭', '鋼製齒輪', '黃金', '宇宙石', '神祕骨頭', '菊石',
+            '紅磚 Z', '羽毛 Z', '備長炭 Z', '鋼製齒輪 Z', '黃金 Z', '宇宙石 Z', '神祕骨頭 Z', '菊石 Z'
+        ],
+        '招福券': ['招福券', '招福G券'],
+        '活動轉蛋': ['活動轉蛋券 1', '活動轉蛋券 2', '活動轉蛋券 3', '活動轉蛋券 4'],
         '迷宮獎牌': ['青銅勳章', '白銀勳章', '黃金勳章', '白金勳章'],
         '貓薄荷': [
             '紫色薄荷種子', '紅色薄荷種子', '藍色薄荷種子', '綠色薄荷種子', '黃色薄荷種子',
@@ -904,7 +920,9 @@ document.addEventListener('DOMContentLoaded', () => {
             '貓眼石': 'catseyes',
             '貓薄荷': 'catfruit',
             '基地素材': 'base_materials',
-            '本能玉': 'talent_orbs'
+            '本能玉': 'talent_orbs',
+            '招福券': 'event_tickets',
+            '活動轉蛋': 'event_tickets'
         };
         const limitKey = prefixToKey[prefix];
         const maxLimit = limitKey ? limits[limitKey] : 9999;
@@ -1053,6 +1071,10 @@ document.addEventListener('DOMContentLoaded', () => {
                 if (gamatotoLvInput) {
                     gamatotoLvInput.value = saveData.gamatoto_level || 1;
                 }
+                const shrineLvInput = document.getElementById('shrineLevel');
+                if (shrineLvInput) {
+                    shrineLvInput.value = saveData.shrine_level || 1;
+                }
                 const goldPassRenewalInput = document.getElementById('goldPassRenewalTimes');
                 if (goldPassRenewalInput) {
                     goldPassRenewalInput.value = saveData.gold_pass_renewal_times || 0;
@@ -1060,10 +1082,34 @@ document.addEventListener('DOMContentLoaded', () => {
 
                 // 動態生成素材列表 (增加安全回退值)
                 generateGrid('battle-items-grid', saveData.battle_items || [], '戰鬥道具');
+                const endlessContainer = document.getElementById('battle-items-endless-grid');
+                if (endlessContainer) {
+                    endlessContainer.innerHTML = '';
+                    const endlessStates = saveData.battle_items_endless || [];
+                    itemNames['戰鬥道具'].forEach((itemName, idx) => {
+                        const label = document.createElement('label');
+                        label.className = 'flex-item';
+                        label.style.cssText = 'display:flex;align-items:center;gap:6px;font-size:13px;cursor:pointer;';
+                        const checkedAttr = endlessStates[idx] ? 'checked' : '';
+                        label.innerHTML = `<input type="checkbox" class="battle-item-endless-chk" data-index="${idx}" ${checkedAttr}> <span>${itemName} ∞</span>`;
+                        endlessContainer.appendChild(label);
+                    });
+                }
+                const luckyArr = (saveData.lucky_tickets && saveData.lucky_tickets.length >= 2)
+                    ? saveData.lucky_tickets
+                    : [...(saveData.lucky_tickets || []), 0, 0].slice(0, 2);
+                generateGrid('lucky-tickets-grid', luckyArr, '招福券');
+                const capsuleArr = (saveData.event_capsules && saveData.event_capsules.length > 0)
+                    ? saveData.event_capsules
+                    : [0];
+                generateGrid('event-capsules-grid', capsuleArr, '活動轉蛋');
+
                 generateGrid('catamins-grid', saveData.catamins || [], '喵力達');
                 generateGrid('catseyes-grid', saveData.catseyes || [], '貓眼石');
                 generateGrid('catfruit-grid', saveData.catfruit || [], '貓薄荷');
-                generateGrid('base-materials-grid', saveData.base_materials || [], '基地素材');
+                const baseMats = (saveData.base_materials || []).slice();
+                while (baseMats.length < 16) baseMats.push(0);
+                generateGrid('base-materials-grid', baseMats, '基地素材');
                 initCatUnlockGrid(); // 初始化貓咪解鎖格子
 
                 document.getElementById('inquiryCodeDisplay').textContent = `ID: ${saveData.inquiry_code || 'N/A'}`;
@@ -1177,15 +1223,37 @@ document.addEventListener('DOMContentLoaded', () => {
                 catseyes: '.貓眼石-input',
                 catfruit: '.貓薄荷-input',
                 base_materials: '.基地素材-input',
-                labyrinth_medals: '.迷宮獎牌-input'
+                labyrinth_medals: '.迷宮獎牌-input',
+                lucky_tickets: '.招福券-input',
+                event_capsules: '.活動轉蛋-input'
             };
 
             for (const [key, selector] of Object.entries(listGrids)) {
-                if (!isAdvFeatureEnabled(key)) continue;
+                const toggleKey = (key === 'lucky_tickets' || key === 'event_capsules') ? 'event_tickets' : key;
+                if (!isAdvFeatureEnabled(toggleKey)) continue;
                 const currentList = getListValues(selector);
                 const originalList = window.lastSaveData[key] || [];
-                if (JSON.stringify(currentList) !== JSON.stringify(originalList)) {
+                if (key === 'lucky_tickets' || key === 'event_capsules' || key === 'base_materials') {
+                    // 若陣列原本較短（補齊顯示 0），只有實際有非 0 變更或原陣列不同才送出
+                    const paddedOrig = originalList.slice();
+                    while (paddedOrig.length < currentList.length) paddedOrig.push(0);
+                    if (JSON.stringify(currentList) !== JSON.stringify(paddedOrig)) {
+                        updates[key] = currentList;
+                    }
+                } else if (JSON.stringify(currentList) !== JSON.stringify(originalList)) {
                     updates[key] = currentList;
+                }
+            }
+
+            if (isAdvFeatureEnabled('battle_items_endless')) {
+                const endlessChks = Array.from(document.querySelectorAll('.battle-item-endless-chk'));
+                if (endlessChks.length > 0) {
+                    const currentEndless = endlessChks.map(el => Boolean(el.checked));
+                    const origEndless = (window.lastSaveData.battle_items_endless || []);
+                    const paddedOrigEndless = currentEndless.map((_, i) => Boolean(origEndless[i]));
+                    if (JSON.stringify(currentEndless) !== JSON.stringify(paddedOrigEndless)) {
+                        updates.battle_items_endless = currentEndless;
+                    }
                 }
             }
 
@@ -1231,6 +1299,36 @@ document.addEventListener('DOMContentLoaded', () => {
             const singleCatBaseLv = parseInt(document.getElementById('singleCatBaseLv')?.value, 10);
             const singleCatPlusLv = parseInt(document.getElementById('singleCatPlusLv')?.value, 10);
 
+            const parseCsvInts = (id) => {
+                const raw = document.getElementById(id)?.value || '';
+                const nums = raw.split(',').map(s => parseInt(s.trim(), 10)).filter(n => !Number.isNaN(n) && n >= 0);
+                return nums.length > 0 ? nums : null;
+            };
+
+            const outbreakChapters = isAdvFeatureEnabled('clear_outbreaks')
+                ? Array.from(document.querySelectorAll('.outbreak-clear-chapter:checked'))
+                    .map(el => parseInt(el.value, 10))
+                    .filter(n => !Number.isNaN(n))
+                : [];
+
+            const addGoldHelpers = isAdvFeatureEnabled('best_members') ? Math.max(0, parseInt(document.getElementById('addGoldHelpers')?.value, 10) || 0) : 0;
+            const addLegendHelpers = isAdvFeatureEnabled('best_members') ? Math.max(0, parseInt(document.getElementById('addLegendHelpers')?.value, 10) || 0) : 0;
+
+            const maxShrineChecked = isAdvFeatureEnabled('cat_shrine') && Boolean(document.getElementById('advMaxShrine')?.checked);
+            const shrineLvEl = document.getElementById('shrineLevel');
+            const parsedShrineLv = shrineLvEl ? parseInt(shrineLvEl.value, 10) : NaN;
+            const origShrineLv = window.lastSaveData?.shrine_level ?? 1;
+            const customShrineLv = (!maxShrineChecked && isAdvFeatureEnabled('cat_shrine') && !Number.isNaN(parsedShrineLv) && parsedShrineLv !== origShrineLv)
+                ? Math.max(1, Math.min(100, parsedShrineLv))
+                : null;
+
+            const maxAllCannonsChecked = isAdvFeatureEnabled('ototo_cannons') && Boolean(document.getElementById('advMaxAllCannons')?.checked);
+            const cannonLvEl = document.getElementById('cannonLevel');
+            const parsedCannonLv = cannonLvEl ? parseInt(cannonLvEl.value, 10) : NaN;
+            const customCannonLv = (!maxAllCannonsChecked && isAdvFeatureEnabled('ototo_cannons') && !Number.isNaN(parsedCannonLv) && parsedCannonLv > 0)
+                ? Math.max(1, Math.min(30, parsedCannonLv))
+                : null;
+
             const payload = {
                 items: updates,
                 stages: {
@@ -1239,12 +1337,23 @@ document.addEventListener('DOMContentLoaded', () => {
                     clear_future: isAdvFeatureEnabled('clear_future') && Boolean(document.getElementById('clearFuture')?.checked),
                     clear_cosmos: isAdvFeatureEnabled('clear_cosmos') && Boolean(document.getElementById('clearCosmos')?.checked),
                     clear_aku: isAdvFeatureEnabled('clear_aku') && Boolean(document.getElementById('clearAku')?.checked),
+                    unlock_aku_realm: isAdvFeatureEnabled('unlock_aku_realm') && Boolean(document.getElementById('unlockAkuRealm')?.checked),
                     max_treasures_world: isAdvFeatureEnabled('max_treasures_world') && Boolean(document.getElementById('advMaxTreasuresWorld')?.checked),
                     max_treasures_future: isAdvFeatureEnabled('max_treasures_future') && Boolean(document.getElementById('advMaxTreasuresFuture')?.checked),
                     max_treasures_cosmos: isAdvFeatureEnabled('max_treasures_cosmos') && Boolean(document.getElementById('advMaxTreasuresCosmos')?.checked),
                     clear_story_chapters: clearStoryChapters.length > 0 ? clearStoryChapters : null,
                     max_treasures_chapters: maxTreasureChapters.length > 0 ? maxTreasureChapters : null,
-                    unlock_medals: isAdvFeatureEnabled('unlock_medals') && Boolean(document.getElementById('advUnlockMedals')?.checked)
+                    clear_sol_all: isAdvFeatureEnabled('clear_sol') && Boolean(document.getElementById('advClearSolAll')?.checked),
+                    clear_sol_chapters: isAdvFeatureEnabled('clear_sol') ? parseCsvInts('clearSolChapters') : null,
+                    clear_uncanny_all: isAdvFeatureEnabled('clear_uncanny') && Boolean(document.getElementById('advClearUncannyAll')?.checked),
+                    clear_uncanny_chapters: isAdvFeatureEnabled('clear_uncanny') ? parseCsvInts('clearUncannyChapters') : null,
+                    clear_zero_legends_all: isAdvFeatureEnabled('clear_zero_legends') && Boolean(document.getElementById('advClearZeroLegendsAll')?.checked),
+                    clear_zero_legends_chapters: isAdvFeatureEnabled('clear_zero_legends') ? parseCsvInts('clearZeroLegendsChapters') : null,
+                    clear_event_all: isAdvFeatureEnabled('clear_event_stages') && Boolean(document.getElementById('advClearEventAll')?.checked),
+                    clear_event_chapters: isAdvFeatureEnabled('clear_event_stages') ? parseCsvInts('clearEventChapters') : null,
+                    clear_outbreaks_chapters: outbreakChapters.length > 0 ? outbreakChapters : null,
+                    unlock_medals: isAdvFeatureEnabled('unlock_medals') && Boolean(document.getElementById('advUnlockMedals')?.checked),
+                    unlock_enemy_guide: isAdvFeatureEnabled('unlock_enemy_guide') && Boolean(document.getElementById('advUnlockEnemyGuide')?.checked)
                 },
                 advanced: {
                     cats: {
@@ -1272,7 +1381,17 @@ document.addEventListener('DOMContentLoaded', () => {
                         max_gamatoto: maxGamatotoChecked,
                         gamatoto_level: customGamatotoLv,
                         best_gamatoto_members: isAdvFeatureEnabled('best_members') && Boolean(document.getElementById('advBestMembers')?.checked),
+                        add_gold_helpers: addGoldHelpers > 0 ? addGoldHelpers : null,
+                        add_legend_helpers: addLegendHelpers > 0 ? addLegendHelpers : null,
                     },
+                    shrine: (maxShrineChecked || customShrineLv !== null) ? {
+                        max_shrine: maxShrineChecked,
+                        shrine_level: customShrineLv
+                    } : null,
+                    ototo: (maxAllCannonsChecked || customCannonLv !== null) ? {
+                        max_all_cannons: maxAllCannonsChecked,
+                        cannon_level: customCannonLv
+                    } : null,
                 }
             };
 

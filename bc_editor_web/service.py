@@ -190,6 +190,7 @@ class BCSFE_Service:
             "platinum_shards": getattr(self.current_save, "platinum_shards", 0),
             "tutorial_cleared": getattr(self.current_save, "tutorial_state", 0) > 0,
             "battle_items": [item.amount for item in getattr(self.current_save.battle_items, "items", [])] if hasattr(self.current_save, "battle_items") else [],
+            "battle_items_endless": [bool(getattr(getattr(item, "endless_item", None), "active", False)) for item in getattr(self.current_save.battle_items, "items", [])] if hasattr(self.current_save, "battle_items") else [],
             "catamins": list(getattr(self.current_save, "catamins", []) or []),
             "catseyes": list(getattr(self.current_save, "catseyes", []) or []),
             "catfruit": list(getattr(self.current_save, "catfruit", []) or []),
@@ -199,8 +200,12 @@ class BCSFE_Service:
                 list(getattr(self.current_save, "labyrinth_medals", []) or []) + [0, 0, 0, 0]
             )[:4] if len(getattr(self.current_save, "labyrinth_medals", []) or []) < 4 else list(self.current_save.labyrinth_medals),
             "event_lucky_tickets": getattr(self.current_save, "lucky_tickets", [0])[0] if getattr(self.current_save, "lucky_tickets", None) else 0,
+            "lucky_tickets": list(getattr(self.current_save, "lucky_tickets", []) or []),
+            "event_capsules": list(getattr(self.current_save, "event_capsules", []) or []),
+            "event_capsules_2": list(getattr(self.current_save, "event_capsules_2", []) or []),
             "play_time": getattr(self.current_save.officer_pass, "play_time", 0) // 30 // 3600 if hasattr(self.current_save, "officer_pass") else 0,
             "gamatoto_level": getattr(getattr(self.current_save, "gamatoto", None), "level", 1),
+            "shrine_level": self._get_shrine_level(),
             "gold_pass_renewal_times": getattr(
                 getattr(getattr(self.current_save, "officer_pass", None), "gold_pass", None),
                 "total_renewal_times",
@@ -209,6 +214,17 @@ class BCSFE_Service:
             "banned": getattr(self.current_save, "show_ban_message", False),
             "tutorial_auto_skipped": self.tutorial_auto_skipped
         }
+
+    def _get_shrine_level(self) -> int:
+        shrine = getattr(self.current_save, "cat_shrine", None)
+        if not shrine:
+            return 1
+        try:
+            data = core.core_data.get_cat_shrine_levels(self.current_save)
+            lv = data.get_level_from_xp(getattr(shrine, "xp_offering", 0))
+            return int(lv) if lv else 1
+        except Exception:
+            return max(1, int(getattr(shrine, "dialogs", 0)) + 1)
 
     def _clamp(self, val, max_val, min_val=0):
         """核心安全性限制器，確保數值不溢出且不小於最小值"""
@@ -296,6 +312,21 @@ class BCSFE_Service:
             for i, val in enumerate(updates["battle_items"]):
                 if i < len(self.current_save.battle_items.items):
                     self.current_save.battle_items.items[i].amount = self._clamp(val, limit)
+
+        if "battle_items_endless" in updates and updates["battle_items_endless"] is not None:
+            if hasattr(self.current_save, "battle_items") and self.current_save.battle_items:
+                from bcsfe.core.game.battle.battle_items import EndlessItem
+                for i, enabled in enumerate(updates["battle_items_endless"]):
+                    if i < len(self.current_save.battle_items.items):
+                        item = self.current_save.battle_items.items[i]
+                        if not hasattr(item, "endless_item") or item.endless_item is None:
+                            item.endless_item = EndlessItem.init()
+                        if enabled:
+                            item.endless_item.set_duration_mins(float("inf"), 0)
+                        elif item.endless_item.active:
+                            item.endless_item.active = False
+                            item.endless_item.unknown = False
+                            item.endless_item.end = 0.0
                     
         if "catseyes" in updates and updates["catseyes"]:
             limit = _limit("catseyes", max_vals.catseyes)
@@ -310,11 +341,13 @@ class BCSFE_Service:
             self.current_save.catamins = [self._clamp(val, limit) for val in updates["catamins"]]
 
         if "base_materials" in updates and updates["base_materials"]:
+            from bcsfe.core.game.gamoto.base_materials import Material
             materials = self.current_save.ototo.base_materials.materials
             limit = _limit("base_materials", max_vals.base_materials)
+            while len(materials) < len(updates["base_materials"]):
+                materials.append(Material(0))
             for i, val in enumerate(updates["base_materials"]):
-                if i < len(materials):
-                    materials[i].amount = self._clamp(val, limit)
+                materials[i].amount = self._clamp(val, limit)
                     
         if "talent_orbs" in updates and updates["talent_orbs"]:
             from bcsfe.core.game.catbase.talent_orbs import OrbInfoList
@@ -351,6 +384,17 @@ class BCSFE_Service:
         if "event_lucky_tickets" in updates and updates["event_lucky_tickets"] is not None:
             limit = max_vals.event_tickets
             self.current_save.lucky_tickets = [self._clamp(updates["event_lucky_tickets"], limit)]
+
+        for ticket_attr in ("lucky_tickets", "event_capsules", "event_capsules_2"):
+            if ticket_attr in updates and updates[ticket_attr] is not None:
+                limit = max_vals.event_tickets
+                arr = list(getattr(self.current_save, ticket_attr, []) or [])
+                incoming = updates[ticket_attr]
+                while len(arr) < len(incoming):
+                    arr.append(0)
+                for i, val in enumerate(incoming):
+                    arr[i] = self._clamp(val, limit)
+                setattr(self.current_save, ticket_attr, arr)
         
         if "play_time" in updates and updates["play_time"] is not None:
             # Convert hours back to frames (1 hour = 3600 seconds * 30 FPS)
@@ -525,14 +569,86 @@ class BCSFE_Service:
             elif "gamatoto_level" in prog_opts and prog_opts["gamatoto_level"] is not None:
                 self.current_save.gamatoto.level = self._clamp(prog_opts["gamatoto_level"], 130, min_val=1)
             if prog_opts.get("best_gamatoto_members"):
+                from bcsfe.core.game.gamoto.gamatoto import Helper, Helpers
                 members_name = core.GamatotoMembersName(self.current_save)
                 legend_members = members_name.get_all_rarity(4)
                 helpers = []
                 if legend_members:
                     # 取前 10 個傳說級隊員
                     for member in legend_members[:10]:
-                        helpers.append(core.Helper(member.member_id))
-                self.current_save.gamatoto.helpers = core.Helpers(helpers)
+                        helpers.append(Helper(member.member_id))
+                self.current_save.gamatoto.helpers = Helpers(helpers)
+            else:
+                add_gold = int(prog_opts.get("add_gold_helpers") or 0)
+                add_legend = int(prog_opts.get("add_legend_helpers") or 0)
+                if (add_gold > 0 or add_legend > 0) and hasattr(self.current_save, "gamatoto"):
+                    from bcsfe.core.game.gamoto.gamatoto import Helper, Helpers
+                    members_name = core.GamatotoMembersName(self.current_save)
+                    current_helpers = list(getattr(getattr(self.current_save.gamatoto, "helpers", None), "helpers", []) or [])
+                    new_helpers = []
+                    if add_legend > 0:
+                        legend_pool = members_name.get_all_rarity(4) or []
+                        for i in range(min(10, add_legend)):
+                            if legend_pool:
+                                new_helpers.append(Helper(legend_pool[i % len(legend_pool)].member_id))
+                    if add_gold > 0:
+                        gold_pool = members_name.get_all_rarity(3) or []
+                        for i in range(min(10, add_gold)):
+                            if gold_pool:
+                                new_helpers.append(Helper(gold_pool[i % len(gold_pool)].member_id))
+                    merged = (new_helpers + current_helpers)[:10]
+                    self.current_save.gamatoto.helpers = Helpers(merged)
+
+        shrine_opts = advanced.get("shrine") or {}
+        if shrine_opts and hasattr(self.current_save, "cat_shrine") and self.current_save.cat_shrine is not None:
+            shrine = self.current_save.cat_shrine
+            if shrine_opts.get("max_shrine") or shrine_opts.get("shrine_level") is not None:
+                shrine.appear()
+                target_lv = None
+                xp_val = None
+                try:
+                    shrine_data = core.core_data.get_cat_shrine_levels(self.current_save)
+                    max_lv = shrine_data.get_max_level() or 100
+                    if shrine_opts.get("max_shrine"):
+                        target_lv = max_lv
+                    else:
+                        target_lv = self._clamp(shrine_opts.get("shrine_level"), max_lv, min_val=1)
+                    xp_val = shrine_data.get_xp_from_level(target_lv)
+                except Exception:
+                    max_lv = 100
+                    target_lv = max_lv if shrine_opts.get("max_shrine") else self._clamp(shrine_opts.get("shrine_level"), max_lv, min_val=1)
+                if xp_val is not None:
+                    shrine.xp_offering = xp_val
+                shrine.dialogs = max(0, (target_lv or 1) - 1)
+
+        ototo_opts = advanced.get("ototo") or {}
+        if ototo_opts and hasattr(self.current_save, "ototo") and self.current_save.ototo is not None:
+            cannons_obj = getattr(self.current_save.ototo, "cannons", None)
+            if cannons_obj and getattr(cannons_obj, "cannons", None):
+                do_max = bool(ototo_opts.get("max_all_cannons"))
+                raw_lv = ototo_opts.get("cannon_level")
+                if do_max or raw_lv is not None:
+                    recipe = None
+                    try:
+                        from bcsfe.core.game.gamoto.ototo import CastleRecipeUnlock
+                        recipe = CastleRecipeUnlock(self.current_save)
+                    except Exception:
+                        recipe = None
+                    for cid, cannon in cannons_obj.cannons.items():
+                        cannon.development = max(getattr(cannon, "development", 0), 3)
+                        for pid in range(len(cannon.levels)):
+                            part_max = None
+                            if recipe is not None:
+                                try:
+                                    part_max = recipe.get_max_level(cid, pid)
+                                except Exception:
+                                    part_max = None
+                            if not part_max:
+                                part_max = 30
+                            if do_max:
+                                cannon.levels[pid] = part_max
+                            else:
+                                cannon.levels[pid] = self._clamp(raw_lv, part_max, min_val=1)
 
         special_opts = advanced.get("special") or {}
         if special_opts.get("all_cat_full"):
@@ -615,17 +731,80 @@ class BCSFE_Service:
                     for stage in chapter.get_valid_treasure_stages():
                         stage.set_treasure(3)
 
-        real_chapters = self.current_save.story.get_real_chapters()
         clear_story_chapters = updates.get("clear_story_chapters") or []
-        for idx in clear_story_chapters:
-            if isinstance(idx, int) and 0 <= idx < len(real_chapters):
-                real_chapters[idx].clear_chapter()
-
         max_treasures_chapters = updates.get("max_treasures_chapters") or []
-        for idx in max_treasures_chapters:
-            if isinstance(idx, int) and 0 <= idx < len(real_chapters):
-                for stage in real_chapters[idx].get_valid_treasure_stages():
-                    stage.set_treasure(3)
+        if (clear_story_chapters or max_treasures_chapters) and hasattr(self.current_save, "story"):
+            real_chapters = self.current_save.story.get_real_chapters()
+            for idx in clear_story_chapters:
+                if isinstance(idx, int) and 0 <= idx < len(real_chapters):
+                    real_chapters[idx].clear_chapter()
+            for idx in max_treasures_chapters:
+                if isinstance(idx, int) and 0 <= idx < len(real_chapters):
+                    for stage in real_chapters[idx].get_valid_treasure_stages():
+                        stage.set_treasure(3)
+
+        if updates.get("unlock_aku_realm") and hasattr(self.current_save, "event_stages"):
+            for stage_id in (255, 256, 257, 258, 265, 266, 268):
+                try:
+                    self.current_save.event_stages.clear_map(1, stage_id, 0, False)
+                except Exception:
+                    pass
+
+        if updates.get("clear_sol_all") and hasattr(self.current_save, "event_stages"):
+            sol_group = self.current_save.event_stages.chapters[0] if len(self.current_save.event_stages.chapters) > 0 else None
+            if sol_group and getattr(sol_group, "chapters", None):
+                for map_idx in range(len(sol_group.chapters)):
+                    sol_group.clear_chapter(map_idx, increment=False)
+        elif updates.get("clear_sol_chapters") and hasattr(self.current_save, "event_stages"):
+            sol_group = self.current_save.event_stages.chapters[0] if len(self.current_save.event_stages.chapters) > 0 else None
+            if sol_group and getattr(sol_group, "chapters", None):
+                for map_idx in updates["clear_sol_chapters"]:
+                    if isinstance(map_idx, int) and 0 <= map_idx < len(sol_group.chapters):
+                        sol_group.clear_chapter(map_idx, increment=False)
+
+        if updates.get("clear_event_all") and hasattr(self.current_save, "event_stages"):
+            ev_group = self.current_save.event_stages.chapters[1] if len(self.current_save.event_stages.chapters) > 1 else None
+            if ev_group and getattr(ev_group, "chapters", None):
+                for map_idx in range(len(ev_group.chapters)):
+                    ev_group.clear_chapter(map_idx, increment=False)
+        elif updates.get("clear_event_chapters") and hasattr(self.current_save, "event_stages"):
+            ev_group = self.current_save.event_stages.chapters[1] if len(self.current_save.event_stages.chapters) > 1 else None
+            if ev_group and getattr(ev_group, "chapters", None):
+                for map_idx in updates["clear_event_chapters"]:
+                    if isinstance(map_idx, int) and 0 <= map_idx < len(ev_group.chapters):
+                        ev_group.clear_chapter(map_idx, increment=False)
+
+        for attr_name, all_key, list_key in (
+            ("uncanny", "clear_uncanny_all", "clear_uncanny_chapters"),
+            ("zero_legends", "clear_zero_legends_all", "clear_zero_legends_chapters"),
+        ):
+            if hasattr(self.current_save, attr_name):
+                chapters_obj = getattr(self.current_save, attr_name)
+                chap_list = getattr(chapters_obj, "chapters", None)
+                if chap_list is not None:
+                    target_indices = None
+                    if updates.get(all_key):
+                        target_indices = range(len(chap_list))
+                    elif updates.get(list_key):
+                        target_indices = [
+                            idx for idx in updates[list_key]
+                            if isinstance(idx, int) and 0 <= idx < len(chap_list)
+                        ]
+                    if target_indices is not None:
+                        for m_idx in target_indices:
+                            chap_stars = chap_list[m_idx]
+                            for star_chap in getattr(chap_stars, "chapters", []):
+                                for stg in getattr(star_chap, "stages", []):
+                                    stg.clear_stage(1)
+
+        if updates.get("clear_outbreaks_chapters") and hasattr(self.current_save, "outbreaks"):
+            outbreaks = self.current_save.outbreaks
+            for cid in updates["clear_outbreaks_chapters"]:
+                if isinstance(cid, int):
+                    chap = outbreaks.get_chapter_from_true_id(cid)
+                    if chap and getattr(chap, "outbreaks", None):
+                        for stg_id in list(chap.outbreaks.keys()):
+                            outbreaks.clear_outbreak(cid, stg_id, True)
 
         if updates.get("unlock_medals"):
             medal_names = core.core_data.get_medal_names(self.current_save)
@@ -635,6 +814,10 @@ class BCSFE_Service:
                     # 再次確認 medals 物件存在
                     if hasattr(self.current_save, "medals") and self.current_save.medals:
                         self.current_save.medals.add_medal(i)
+
+        if updates.get("unlock_enemy_guide") and hasattr(self.current_save, "enemy_guide"):
+            for eid in range(len(self.current_save.enemy_guide)):
+                core.Enemy(eid).unlock_enemy_guide(self.current_save)
 
         return True
 

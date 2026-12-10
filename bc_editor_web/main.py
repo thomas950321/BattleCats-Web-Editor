@@ -530,11 +530,15 @@ async def patch_save(updates: SavePatchRequest, x_session_token: str = Header(..
             "platinum_shards": "platinum_shards",
             "legend_tickets": "legend_tickets",
             "battle_items": "battle_items",
+            "battle_items_endless": "battle_items_endless",
             "catamins": "catamins",
             "catseyes": "catseyes",
             "catfruit": "catfruit",
             "base_materials": "base_materials",
             "talent_orbs": "talent_orbs",
+            "lucky_tickets": "event_tickets",
+            "event_capsules": "event_tickets",
+            "event_capsules_2": "event_tickets",
             "labyrinth_medals": "labyrinth_medals",
             "play_time": "play_time",
             "gold_pass_renewal_times": "gold_pass_renewal",
@@ -549,10 +553,26 @@ async def patch_save(updates: SavePatchRequest, x_session_token: str = Header(..
         stages_payload = updates.stages.model_dump(exclude_unset=True)
         for stage_key in (
             "clear_tutorial", "clear_world", "clear_future", "clear_cosmos", "clear_aku",
-            "max_treasures_world", "max_treasures_future", "max_treasures_cosmos", "unlock_medals",
+            "unlock_aku_realm",
+            "max_treasures_world", "max_treasures_future", "max_treasures_cosmos",
+            "unlock_medals", "unlock_enemy_guide",
         ):
             if not adv_toggles.get(stage_key, True):
                 stages_payload[stage_key] = False
+        if not adv_toggles.get("clear_sol", True):
+            stages_payload["clear_sol_all"] = False
+            stages_payload["clear_sol_chapters"] = None
+        if not adv_toggles.get("clear_uncanny", True):
+            stages_payload["clear_uncanny_all"] = False
+            stages_payload["clear_uncanny_chapters"] = None
+        if not adv_toggles.get("clear_zero_legends", True):
+            stages_payload["clear_zero_legends_all"] = False
+            stages_payload["clear_zero_legends_chapters"] = None
+        if not adv_toggles.get("clear_event_stages", True):
+            stages_payload["clear_event_all"] = False
+            stages_payload["clear_event_chapters"] = None
+        if not adv_toggles.get("clear_outbreaks", True):
+            stages_payload["clear_outbreaks_chapters"] = None
         if stages_payload.get("clear_story_chapters"):
             stages_payload["clear_story_chapters"] = [
                 c for c in stages_payload["clear_story_chapters"]
@@ -597,6 +617,16 @@ async def patch_save(updates: SavePatchRequest, x_session_token: str = Header(..
                 prog_dict["gamatoto_level"] = None
             if not adv_toggles.get("best_members", True):
                 prog_dict["best_gamatoto_members"] = False
+                prog_dict["add_gold_helpers"] = 0
+                prog_dict["add_legend_helpers"] = 0
+        shrine_dict = adv_payload.get("shrine")
+        if isinstance(shrine_dict, dict) and not adv_toggles.get("cat_shrine", True):
+            shrine_dict["max_shrine"] = False
+            shrine_dict["shrine_level"] = None
+        ototo_dict = adv_payload.get("ototo")
+        if isinstance(ototo_dict, dict) and not adv_toggles.get("ototo_cannons", True):
+            ototo_dict["max_all_cannons"] = False
+            ototo_dict["cannon_level"] = None
         await svc.patch_advanced(adv_payload)
 
     # T-010：回傳批次解鎖的逐一結果

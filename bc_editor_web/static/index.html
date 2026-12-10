@@ -2448,6 +2448,15 @@ header h1 {
                   <h4 data-i18n="sec_battle_items">戰鬥道具 (各項上限 9,999)</h4>
                   <div class="flex-grid" id="battle-items-grid"></div>
                 </div>
+                <div class="sub-section" data-adv-feature="battle_items_endless">
+                  <h4>戰鬥道具 ∞（無限使用權限）</h4>
+                  <div class="flex-grid" id="battle-items-endless-grid"></div>
+                </div>
+                <div class="sub-section" data-adv-feature="event_tickets">
+                  <h4>招福券 / 招福G券 / 活動轉蛋道具</h4>
+                  <div class="flex-grid" id="lucky-tickets-grid"></div>
+                  <div class="flex-grid" id="event-capsules-grid" style="margin-top: 8px;"></div>
+                </div>
                 <div class="sub-section" data-adv-feature="catamins">
                   <h4 data-i18n="sec_catamin">喵力達 (各項上限 9,999)</h4>
                   <div class="flex-grid" id="catamins-grid"></div>
@@ -2479,6 +2488,7 @@ header h1 {
                 <label data-adv-feature="clear_future"><input type="checkbox" id="clearFuture"> <span data-i18n="chk_clear_itf">清除未來篇 (1–3 章)</span></label>
                 <label data-adv-feature="clear_cosmos"><input type="checkbox" id="clearCosmos"> <span data-i18n="chk_clear_cotc">清除宇宙篇 (1–3 章)</span></label>
                 <label data-adv-feature="clear_aku"><input type="checkbox" id="clearAku"> <span data-i18n="chk_clear_aku">清除魔界 (Aku Realm)</span></label>
+                <label data-adv-feature="unlock_aku_realm"><input type="checkbox" id="unlockAkuRealm"> <span>僅解放魔界之門（解除封印）</span></label>
                 <div class="story-sub-group" style="margin-top: 8px; padding-top: 8px; border-top: 1px dashed var(--border);">
                   <div style="font-size: 12px; font-weight: 700; color: var(--ink-sub); margin-bottom: 6px;">單章主線通關（可單點勾選）</div>
                   <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; font-size: 12px;">
@@ -2517,6 +2527,43 @@ header h1 {
                   </div>
                 </div>
                 <label data-adv-feature="unlock_medals"><input type="checkbox" id="advUnlockMedals"> <span data-i18n="chk_unlock_medals">解鎖全獎章成就</span></label>
+                <label data-adv-feature="unlock_enemy_guide"><input type="checkbox" id="advUnlockEnemyGuide"> <span>解放全敵人圖鑑</span></label>
+              </div>
+            </div>
+
+            <div class="adv-card" style="grid-column: 1 / -1;">
+              <h4>傳奇故事 / 活動關卡 / 不死生物來襲</h4>
+              <div class="grid" style="grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px;">
+                <div class="input-item" data-adv-feature="clear_sol">
+                  <label><input type="checkbox" id="advClearSolAll"> 傳奇故事 (SoL) 全通關</label>
+                  <input type="text" id="clearSolChapters" placeholder="或指定章節索引 (如: 0,1,2)">
+                </div>
+                <div class="input-item" data-adv-feature="clear_uncanny">
+                  <label><input type="checkbox" id="advClearUncannyAll"> 真傳奇故事 (UL) 全通關</label>
+                  <input type="text" id="clearUncannyChapters" placeholder="或指定章節索引 (如: 0,1)">
+                </div>
+                <div class="input-item" data-adv-feature="clear_zero_legends">
+                  <label><input type="checkbox" id="advClearZeroLegendsAll"> 傳奇故事零 (ZL) 全通關</label>
+                  <input type="text" id="clearZeroLegendsChapters" placeholder="或指定章節索引 (如: 0,1)">
+                </div>
+                <div class="input-item" data-adv-feature="clear_event_stages">
+                  <label><input type="checkbox" id="advClearEventAll"> 活動關卡全通關</label>
+                  <input type="text" id="clearEventChapters" placeholder="或指定活動索引 (如: 0,1)">
+                </div>
+              </div>
+              <div class="story-sub-group" style="margin-top: 10px; padding-top: 10px; border-top: 1px dashed var(--border);">
+                <div style="font-size: 12px; font-weight: 700; color: var(--ink-sub); margin-bottom: 6px;">不死生物來襲通關（單章／全章勾選）</div>
+                <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; font-size: 12px;" data-adv-feature="clear_outbreaks">
+                  <label><input type="checkbox" class="outbreak-clear-chapter" value="0"> 不死・世界 1</label>
+                  <label><input type="checkbox" class="outbreak-clear-chapter" value="1"> 不死・世界 2</label>
+                  <label><input type="checkbox" class="outbreak-clear-chapter" value="2"> 不死・世界 3</label>
+                  <label><input type="checkbox" class="outbreak-clear-chapter" value="3"> 不死・未來 1</label>
+                  <label><input type="checkbox" class="outbreak-clear-chapter" value="4"> 不死・未來 2</label>
+                  <label><input type="checkbox" class="outbreak-clear-chapter" value="5"> 不死・未來 3</label>
+                  <label><input type="checkbox" class="outbreak-clear-chapter" value="6"> 不死・宇宙 1</label>
+                  <label><input type="checkbox" class="outbreak-clear-chapter" value="7"> 不死・宇宙 2</label>
+                  <label><input type="checkbox" class="outbreak-clear-chapter" value="8"> 不死・宇宙 3</label>
+                </div>
               </div>
             </div>
 
@@ -2585,6 +2632,35 @@ header h1 {
                   <input type="number" id="gamatotoLevel" min="1" max="130" placeholder="1~130">
                 </div>
                 <label data-adv-feature="best_members"><input type="checkbox" id="advBestMembers"> <span data-i18n="chk_legend_helpers">全隊員替換為【傳說級別】(10位)</span></label>
+                <div class="input-item" data-adv-feature="best_members" style="margin-top: 6px;">
+                  <label style="font-size: 12px;">或單獨新增隊員（依序替換/補滿至 10 位）</label>
+                  <div style="display: flex; gap: 8px; align-items: center; font-size: 12px;">
+                    <span>金帽:</span>
+                    <input type="number" id="addGoldHelpers" min="0" max="10" value="0" style="width: 60px; padding: 4px 6px;">
+                    <span>白金帽:</span>
+                    <input type="number" id="addLegendHelpers" min="0" max="10" value="0" style="width: 60px; padding: 4px 6px;">
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div class="adv-card">
+              <h4>貓咪神社與城堡建築</h4>
+              <div class="list">
+                <div data-adv-feature="cat_shrine" style="display: flex; flex-direction: column; gap: 6px;">
+                  <label><input type="checkbox" id="advMaxShrine"> <span>貓咪神社滿等</span></label>
+                  <div style="display: flex; gap: 8px; align-items: center; font-size: 12px; padding-left: 20px;">
+                    <span>自訂等級:</span>
+                    <input type="number" id="shrineLevel" min="1" max="100" placeholder="1~100" style="width: 80px; padding: 4px 6px;">
+                  </div>
+                </div>
+                <div data-adv-feature="ototo_cannons" style="display: flex; flex-direction: column; gap: 6px; margin-top: 8px; padding-top: 8px; border-top: 1px dashed var(--border);">
+                  <label><input type="checkbox" id="advMaxAllCannons"> <span>全城堡建築滿等（主砲／裝飾／基座）</span></label>
+                  <div style="display: flex; gap: 8px; align-items: center; font-size: 12px; padding-left: 20px;">
+                    <span>自訂等級:</span>
+                    <input type="number" id="cannonLevel" min="1" max="30" placeholder="1~30" style="width: 80px; padding: 4px 6px;">
+                  </div>
+                </div>
               </div>
             </div>
             <div class="adv-card" style="grid-column: 1 / -1;">
@@ -3059,11 +3135,13 @@ header h1 {
                 <div style="font-weight: 800; font-size: 13px; margin-bottom: 8px; color: var(--text-color);">各類素材與道具</div>
                 <div style="display: flex; flex-direction: column; gap: 6px; font-size: 13px;">
                   <label style="display:flex;align-items:center;gap:6px;cursor:pointer;"><input type="checkbox" id="adminAdvToggle_battle_items" checked> <span>戰鬥道具</span></label>
+                  <label style="display:flex;align-items:center;gap:6px;cursor:pointer;"><input type="checkbox" id="adminAdvToggle_battle_items_endless" checked> <span>戰鬥道具 ∞ (無限)</span></label>
                   <label style="display:flex;align-items:center;gap:6px;cursor:pointer;"><input type="checkbox" id="adminAdvToggle_catamins" checked> <span>喵力達</span></label>
                   <label style="display:flex;align-items:center;gap:6px;cursor:pointer;"><input type="checkbox" id="adminAdvToggle_catseyes" checked> <span>貓眼石</span></label>
                   <label style="display:flex;align-items:center;gap:6px;cursor:pointer;"><input type="checkbox" id="adminAdvToggle_catfruit" checked> <span>貓薄荷</span></label>
-                  <label style="display:flex;align-items:center;gap:6px;cursor:pointer;"><input type="checkbox" id="adminAdvToggle_base_materials" checked> <span>基地素材</span></label>
+                  <label style="display:flex;align-items:center;gap:6px;cursor:pointer;"><input type="checkbox" id="adminAdvToggle_base_materials" checked> <span>基地與改造素材 (含 Z)</span></label>
                   <label style="display:flex;align-items:center;gap:6px;cursor:pointer;"><input type="checkbox" id="adminAdvToggle_talent_orbs" checked> <span>本能玉</span></label>
+                  <label style="display:flex;align-items:center;gap:6px;cursor:pointer;"><input type="checkbox" id="adminAdvToggle_event_tickets" checked> <span>招福券 / 活動轉蛋道具</span></label>
                 </div>
               </div>
 
@@ -3075,6 +3153,12 @@ header h1 {
                   <label style="display:flex;align-items:center;gap:6px;cursor:pointer;"><input type="checkbox" id="adminAdvToggle_clear_future" checked> <span>清除未來篇 (1–3 章)</span></label>
                   <label style="display:flex;align-items:center;gap:6px;cursor:pointer;"><input type="checkbox" id="adminAdvToggle_clear_cosmos" checked> <span>清除宇宙篇 (1–3 章)</span></label>
                   <label style="display:flex;align-items:center;gap:6px;cursor:pointer;"><input type="checkbox" id="adminAdvToggle_clear_aku" checked> <span>清除魔界 (Aku Realm)</span></label>
+                  <label style="display:flex;align-items:center;gap:6px;cursor:pointer;"><input type="checkbox" id="adminAdvToggle_unlock_aku_realm" checked> <span>僅解放魔界之門</span></label>
+                  <label style="display:flex;align-items:center;gap:6px;cursor:pointer;"><input type="checkbox" id="adminAdvToggle_clear_sol" checked> <span>傳奇故事 (SoL)</span></label>
+                  <label style="display:flex;align-items:center;gap:6px;cursor:pointer;"><input type="checkbox" id="adminAdvToggle_clear_uncanny" checked> <span>真傳奇故事 (UL)</span></label>
+                  <label style="display:flex;align-items:center;gap:6px;cursor:pointer;"><input type="checkbox" id="adminAdvToggle_clear_zero_legends" checked> <span>傳奇故事零 (ZL)</span></label>
+                  <label style="display:flex;align-items:center;gap:6px;cursor:pointer;"><input type="checkbox" id="adminAdvToggle_clear_event_stages" checked> <span>活動關卡通關</span></label>
+                  <label style="display:flex;align-items:center;gap:6px;cursor:pointer;"><input type="checkbox" id="adminAdvToggle_clear_outbreaks" checked> <span>不死生物來襲通關</span></label>
                 </div>
               </div>
 
@@ -3085,6 +3169,7 @@ header h1 {
                   <label style="display:flex;align-items:center;gap:6px;cursor:pointer;"><input type="checkbox" id="adminAdvToggle_max_treasures_future" checked> <span>未來篇滿金寶 (1-3 章)</span></label>
                   <label style="display:flex;align-items:center;gap:6px;cursor:pointer;"><input type="checkbox" id="adminAdvToggle_max_treasures_cosmos" checked> <span>宇宙篇滿金寶 (1-3 章)</span></label>
                   <label style="display:flex;align-items:center;gap:6px;cursor:pointer;"><input type="checkbox" id="adminAdvToggle_unlock_medals" checked> <span>解鎖全獎章成就</span></label>
+                  <label style="display:flex;align-items:center;gap:6px;cursor:pointer;"><input type="checkbox" id="adminAdvToggle_unlock_enemy_guide" checked> <span>解放全敵人圖鑑</span></label>
                 </div>
               </div>
 
@@ -3106,6 +3191,8 @@ header h1 {
                   <label style="display:flex;align-items:center;gap:6px;cursor:pointer;"><input type="checkbox" id="adminAdvToggle_max_all_tech" checked> <span>科技等級（藍色基礎技能）</span></label>
                   <label style="display:flex;align-items:center;gap:6px;cursor:pointer;"><input type="checkbox" id="adminAdvToggle_max_gamatoto" checked> <span>加碼多多等級 130 + 滿經驗</span></label>
                   <label style="display:flex;align-items:center;gap:6px;cursor:pointer;"><input type="checkbox" id="adminAdvToggle_best_members" checked> <span>全隊員替換為【傳說級別】(10位)</span></label>
+                  <label style="display:flex;align-items:center;gap:6px;cursor:pointer;"><input type="checkbox" id="adminAdvToggle_cat_shrine" checked> <span>貓咪神社升級／滿等</span></label>
+                  <label style="display:flex;align-items:center;gap:6px;cursor:pointer;"><input type="checkbox" id="adminAdvToggle_ototo_cannons" checked> <span>城堡建築升級／滿等</span></label>
                   <label style="display:flex;align-items:center;gap:6px;cursor:pointer;"><input type="checkbox" id="adminAdvToggle_labyrinth_medals" checked> <span>地下迷宮獎牌</span></label>
                   <label style="display:flex;align-items:center;gap:6px;cursor:pointer;"><input type="checkbox" id="adminAdvToggle_play_time" checked> <span>遊戲時數 (小時)</span></label>
                   <label style="display:flex;align-items:center;gap:6px;cursor:pointer;"><input type="checkbox" id="adminAdvToggle_gold_pass_renewal" checked> <span>黃金會員續費次數</span></label>

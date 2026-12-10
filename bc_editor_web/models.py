@@ -128,6 +128,10 @@ class ItemUpdate(BaseModel):
     labyrinth_medals: Optional[List[int]] = None
     talent_orbs: Optional[Dict[str, int]] = None
     event_lucky_tickets: Optional[int] = None
+    lucky_tickets: Optional[List[int]] = None
+    event_capsules: Optional[List[int]] = None
+    event_capsules_2: Optional[List[int]] = None
+    battle_items_endless: Optional[List[bool]] = None
     play_time: Optional[int] = None
     gold_pass_renewal_times: Optional[int] = None
 
@@ -135,6 +139,8 @@ class AdvancedOptions(BaseModel):
     cats: Optional[Dict[str, Any]] = None
     tech: Optional[Dict[str, Any]] = None
     progress: Optional[Dict[str, Any]] = None
+    shrine: Optional[Dict[str, Any]] = None
+    ototo: Optional[Dict[str, Any]] = None
     special: Optional[Dict[str, Any]] = None
     talent_orbs_option: Optional[str] = None
 
@@ -144,12 +150,23 @@ class StageOptions(BaseModel):
     clear_future: Optional[bool] = None
     clear_cosmos: Optional[bool] = None
     clear_aku: Optional[bool] = None
+    unlock_aku_realm: Optional[bool] = None
     max_treasures_world: Optional[bool] = None
     max_treasures_future: Optional[bool] = None
     max_treasures_cosmos: Optional[bool] = None
     clear_story_chapters: Optional[List[int]] = None
     max_treasures_chapters: Optional[List[int]] = None
+    clear_sol_all: Optional[bool] = None
+    clear_sol_chapters: Optional[List[int]] = None
+    clear_uncanny_all: Optional[bool] = None
+    clear_uncanny_chapters: Optional[List[int]] = None
+    clear_zero_legends_all: Optional[bool] = None
+    clear_zero_legends_chapters: Optional[List[int]] = None
+    clear_event_all: Optional[bool] = None
+    clear_event_chapters: Optional[List[int]] = None
+    clear_outbreaks_chapters: Optional[List[int]] = None
     unlock_medals: Optional[bool] = None
+    unlock_enemy_guide: Optional[bool] = None
     clear_legend: Optional[bool] = None
     clear_true_leg: Optional[bool] = None
     clear_aku_gates: Optional[bool] = None

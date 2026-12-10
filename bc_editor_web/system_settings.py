@@ -40,22 +40,31 @@ DEFAULT_ADVANCED_FEATURE_TOGGLES: Dict[str, bool] = {
     "legend_tickets": True,
     # 各類素材與道具
     "battle_items": True,
+    "battle_items_endless": True,
     "catamins": True,
     "catseyes": True,
     "catfruit": True,
     "base_materials": True,
     "talent_orbs": True,
+    "event_tickets": True,
     # 關卡解鎖
     "clear_tutorial": True,
     "clear_world": True,
     "clear_future": True,
     "clear_cosmos": True,
     "clear_aku": True,
+    "unlock_aku_realm": True,
+    "clear_sol": True,
+    "clear_uncanny": True,
+    "clear_zero_legends": True,
+    "clear_event_stages": True,
+    "clear_outbreaks": True,
     # 主線進度
     "max_treasures_world": True,
     "max_treasures_future": True,
     "max_treasures_cosmos": True,
     "unlock_medals": True,
+    "unlock_enemy_guide": True,
     # 貓咪全項套餐
     "unlock_all_cats": True,
     "max_level": True,
@@ -66,9 +75,11 @@ DEFAULT_ADVANCED_FEATURE_TOGGLES: Dict[str, bool] = {
     "cats_batch": True,
     # 科技等級
     "max_all_tech": True,
-    # 加碼多多
+    # 加碼多多 / 神社 / 城堡
     "max_gamatoto": True,
     "best_members": True,
+    "cat_shrine": True,
+    "ototo_cannons": True,
     # 其他參數設定
     "labyrinth_medals": True,
     "play_time": True,

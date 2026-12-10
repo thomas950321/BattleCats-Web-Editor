@@ -587,6 +587,7 @@ document.addEventListener('DOMContentLoaded', () => {
         fourth_form: true,
         max_talents: true,
         cats_batch: true,
+        max_all_tech: true,
         max_gamatoto: true,
         best_members: true,
         labyrinth_medals: true,
@@ -613,6 +614,14 @@ document.addEventListener('DOMContentLoaded', () => {
             advRoot.querySelectorAll(`[data-adv-feature="${key}"]`).forEach(el => {
                 el.classList.toggle('hidden', !enabled);
             });
+        });
+
+        // 若子區塊底下所有細項都已隱藏，自動隱藏該子區塊
+        advRoot.querySelectorAll('.story-sub-group').forEach(group => {
+            const childItems = group.querySelectorAll('[data-adv-feature]');
+            if (childItems.length === 0) return;
+            const anyVisible = Array.from(childItems).some(item => !item.classList.contains('hidden'));
+            group.classList.toggle('hidden', !anyVisible);
         });
 
         // 若整個分類卡片底下所有細項都已隱藏，自動隱藏該分類卡片
@@ -1040,6 +1049,10 @@ document.addEventListener('DOMContentLoaded', () => {
                     : [0, 0, 0, 0];
                 generateGrid('labyrinthMedalsGrid', labMedals, '迷宮獎牌');
                 document.getElementById('playTime').value = saveData.play_time || 0;
+                const gamatotoLvInput = document.getElementById('gamatotoLevel');
+                if (gamatotoLvInput) {
+                    gamatotoLvInput.value = saveData.gamatoto_level || 1;
+                }
                 const goldPassRenewalInput = document.getElementById('goldPassRenewalTimes');
                 if (goldPassRenewalInput) {
                     goldPassRenewalInput.value = saveData.gold_pass_renewal_times || 0;
@@ -1186,6 +1199,38 @@ document.addEventListener('DOMContentLoaded', () => {
                 }
             }
 
+            const clearStoryChapters = Array.from(document.querySelectorAll('.story-clear-chapter:checked'))
+                .map(el => parseInt(el.value, 10))
+                .filter(n => !Number.isNaN(n) && (
+                    (n <= 2 && isAdvFeatureEnabled('clear_world')) ||
+                    (n >= 3 && n <= 5 && isAdvFeatureEnabled('clear_future')) ||
+                    (n >= 6 && n <= 8 && isAdvFeatureEnabled('clear_cosmos'))
+                ));
+            const maxTreasureChapters = Array.from(document.querySelectorAll('.story-treasure-chapter:checked'))
+                .map(el => parseInt(el.value, 10))
+                .filter(n => !Number.isNaN(n) && (
+                    (n <= 2 && isAdvFeatureEnabled('max_treasures_world')) ||
+                    (n >= 3 && n <= 5 && isAdvFeatureEnabled('max_treasures_future')) ||
+                    (n >= 6 && n <= 8 && isAdvFeatureEnabled('max_treasures_cosmos'))
+                ));
+            const techMaxAll = isAdvFeatureEnabled('max_all_tech') && Boolean(document.getElementById('advMaxTech')?.checked);
+            const techSkillIds = (!techMaxAll && isAdvFeatureEnabled('max_all_tech'))
+                ? Array.from(document.querySelectorAll('.tech-skill-checkbox:checked'))
+                    .map(el => parseInt(el.value, 10))
+                    .filter(n => !Number.isNaN(n))
+                : [];
+            const maxGamatotoChecked = isAdvFeatureEnabled('max_gamatoto') && Boolean(document.getElementById('advMaxGamatoto')?.checked);
+            const gamatotoLvEl = document.getElementById('gamatotoLevel');
+            const parsedGamatotoLv = gamatotoLvEl ? parseInt(gamatotoLvEl.value, 10) : NaN;
+            const origGamatotoLv = window.lastSaveData?.gamatoto_level ?? 1;
+            const customGamatotoLv = (!maxGamatotoChecked && isAdvFeatureEnabled('max_gamatoto') && !Number.isNaN(parsedGamatotoLv) && parsedGamatotoLv !== origGamatotoLv)
+                ? Math.max(1, Math.min(130, parsedGamatotoLv))
+                : null;
+            const singleCatMaxLv = Boolean(document.getElementById('advSingleCatMaxLevel')?.checked);
+            const singleCatMaxTalents = Boolean(document.getElementById('advSingleCatMaxTalents')?.checked);
+            const singleCatBaseLv = parseInt(document.getElementById('singleCatBaseLv')?.value, 10);
+            const singleCatPlusLv = parseInt(document.getElementById('singleCatPlusLv')?.value, 10);
+
             const payload = {
                 items: updates,
                 stages: {
@@ -1197,6 +1242,8 @@ document.addEventListener('DOMContentLoaded', () => {
                     max_treasures_world: isAdvFeatureEnabled('max_treasures_world') && Boolean(document.getElementById('advMaxTreasuresWorld')?.checked),
                     max_treasures_future: isAdvFeatureEnabled('max_treasures_future') && Boolean(document.getElementById('advMaxTreasuresFuture')?.checked),
                     max_treasures_cosmos: isAdvFeatureEnabled('max_treasures_cosmos') && Boolean(document.getElementById('advMaxTreasuresCosmos')?.checked),
+                    clear_story_chapters: clearStoryChapters.length > 0 ? clearStoryChapters : null,
+                    max_treasures_chapters: maxTreasureChapters.length > 0 ? maxTreasureChapters : null,
                     unlock_medals: isAdvFeatureEnabled('unlock_medals') && Boolean(document.getElementById('advUnlockMedals')?.checked)
                 },
                 advanced: {
@@ -1209,13 +1256,21 @@ document.addEventListener('DOMContentLoaded', () => {
                         unlock_cat_ids: (isAdvFeatureEnabled('cats_batch') && document.getElementById('advUnlockSingleCat')?.checked) ?
                             Array.from(document.querySelectorAll('.cat-unlock-input'))
                                 .map(input => input.value.trim())
-                                .filter(val => val !== '') : null
+                                .filter(val => val !== '') : null,
+                        single_cat_options: (isAdvFeatureEnabled('cats_batch') && document.getElementById('advUnlockSingleCat')?.checked && (singleCatMaxLv || singleCatMaxTalents)) ? {
+                            max_level: singleCatMaxLv,
+                            base_level: Number.isNaN(singleCatBaseLv) ? 80 : singleCatBaseLv,
+                            plus_level: Number.isNaN(singleCatPlusLv) ? 0 : singleCatPlusLv,
+                            max_talents: singleCatMaxTalents
+                        } : null
                     },
                     tech: {
-                        max_all_tech: document.getElementById('advMaxTech')?.checked || false
+                        max_all_tech: techMaxAll,
+                        max_skill_ids: techSkillIds.length > 0 ? techSkillIds : null
                     },
                     progress: {
-                        max_gamatoto: isAdvFeatureEnabled('max_gamatoto') && Boolean(document.getElementById('advMaxGamatoto')?.checked),
+                        max_gamatoto: maxGamatotoChecked,
+                        gamatoto_level: customGamatotoLv,
                         best_gamatoto_members: isAdvFeatureEnabled('best_members') && Boolean(document.getElementById('advBestMembers')?.checked),
                     },
                 }

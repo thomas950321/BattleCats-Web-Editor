@@ -200,6 +200,7 @@ class BCSFE_Service:
             )[:4] if len(getattr(self.current_save, "labyrinth_medals", []) or []) < 4 else list(self.current_save.labyrinth_medals),
             "event_lucky_tickets": getattr(self.current_save, "lucky_tickets", [0])[0] if getattr(self.current_save, "lucky_tickets", None) else 0,
             "play_time": getattr(self.current_save.officer_pass, "play_time", 0) // 30 // 3600 if hasattr(self.current_save, "officer_pass") else 0,
+            "gamatoto_level": getattr(getattr(self.current_save, "gamatoto", None), "level", 1),
             "gold_pass_renewal_times": getattr(
                 getattr(getattr(self.current_save, "officer_pass", None), "gold_pass", None),
                 "total_renewal_times",
@@ -254,38 +255,35 @@ class BCSFE_Service:
             except (ValueError, TypeError):
                 return fallback
 
+        def _apply_add_limit(attr: str, add_key: str, limit_key: str) -> None:
+            add_val = self._clamp(updates[add_key], _free_add_limit(limit_key, DEFAULT_ITEM_LIMITS[limit_key]))
+            if add_val > 0:
+                safe_cap = max(DEFAULT_ITEM_LIMITS[limit_key], int(free_limits.get(limit_key, 0) or 0))
+                setattr(self.current_save, attr, min(safe_cap, max(0, int(getattr(self.current_save, attr))) + add_val))
+
         # 基礎物資與貨幣
         if "catfood" in updates and updates["catfood"] is not None:
             self.current_save.catfood = self._clamp(updates["catfood"], _limit("catfood", max_vals.catfood))
-            
+
         if "xp" in updates and updates["xp"] is not None:
             self.current_save.xp = self._clamp(updates["xp"], _limit("xp", max_vals.xp))
         elif "xp_add" in updates and updates["xp_add"] is not None:
-            add_xp = self._clamp(updates["xp_add"], _free_add_limit("xp", DEFAULT_ITEM_LIMITS["xp"]))
-            if add_xp > 0:
-                safe_xp = max(DEFAULT_ITEM_LIMITS["xp"], int(free_limits.get("xp", 0) or 0))
-                self.current_save.xp = min(safe_xp, max(0, int(self.current_save.xp)) + add_xp)
+            _apply_add_limit("xp", "xp_add", "xp")
 
         if "np" in updates and updates["np"] is not None:
             self.current_save.np = self._clamp(updates["np"], _limit("np", max_vals.np))
         if "leadership" in updates and updates["leadership"] is not None:
             self.current_save.leadership = self._clamp(updates["leadership"], _limit("leadership", max_vals.leadership))
-            
+
         if "normal_tickets" in updates and updates["normal_tickets"] is not None:
             self.current_save.normal_tickets = self._clamp(updates["normal_tickets"], _limit("normal_tickets", max_vals.normal_tickets))
         elif "normal_tickets_add" in updates and updates["normal_tickets_add"] is not None:
-            add_norm = self._clamp(updates["normal_tickets_add"], _free_add_limit("normal_tickets", DEFAULT_ITEM_LIMITS["normal_tickets"]))
-            if add_norm > 0:
-                safe_norm = max(DEFAULT_ITEM_LIMITS["normal_tickets"], int(free_limits.get("normal_tickets", 0) or 0))
-                self.current_save.normal_tickets = min(safe_norm, max(0, int(self.current_save.normal_tickets)) + add_norm)
+            _apply_add_limit("normal_tickets", "normal_tickets_add", "normal_tickets")
 
         if "rare_tickets" in updates and updates["rare_tickets"] is not None:
             self.current_save.rare_tickets = self._clamp(updates["rare_tickets"], _limit("rare_tickets", 299))
         elif "rare_tickets_add" in updates and updates["rare_tickets_add"] is not None:
-            add_rare = self._clamp(updates["rare_tickets_add"], _free_add_limit("rare_tickets", DEFAULT_ITEM_LIMITS["rare_tickets"]))
-            if add_rare > 0:
-                safe_rare = max(DEFAULT_ITEM_LIMITS["rare_tickets"], int(free_limits.get("rare_tickets", 0) or 0))
-                self.current_save.rare_tickets = min(safe_rare, max(0, int(self.current_save.rare_tickets)) + add_rare)
+            _apply_add_limit("rare_tickets", "rare_tickets_add", "rare_tickets")
         if "platinum_tickets" in updates and updates["platinum_tickets"] is not None:
             self.current_save.platinum_tickets = self._clamp(updates["platinum_tickets"], _limit("platinum_tickets", max_vals.platinum_tickets))
         if "legend_tickets" in updates and updates["legend_tickets"] is not None:
@@ -444,11 +442,19 @@ class BCSFE_Service:
                         for talent in cat.talents:
                             talent.level = 10
             
-            # 獲得特定貓咪 (批次) — T-010：加入結構化驗證與錯誤回報
+            # 獲得特定貓咪 (批次) — T-010：加入結構化驗證與錯誤回報，並支援單隻滿等 / 本能滿等
             cat_ids_to_unlock = cat_opts.get("unlock_cat_ids")
+            single_cat_opts = cat_opts.get("single_cat_options") or {}
             if cat_ids_to_unlock and isinstance(cat_ids_to_unlock, list):
                 total_cats = len(self.current_save.cats.cats)
                 unlock_results = []  # 收集每個 ID 的處理結果
+
+                single_max_lv = bool(single_cat_opts.get("max_level"))
+                single_max_talents = bool(single_cat_opts.get("max_talents"))
+                raw_base = single_cat_opts.get("base_level")
+                raw_plus = single_cat_opts.get("plus_level")
+                custom_base = self._clamp(raw_base, 80, min_val=1) if raw_base is not None else 80
+                custom_plus = self._clamp(raw_plus, 90, min_val=0) if raw_plus is not None else 0
 
                 for raw_entry in cat_ids_to_unlock:
                     raw_str = str(raw_entry).strip()
@@ -482,7 +488,9 @@ class BCSFE_Service:
                         cat.unlock(self.current_save)
 
                         # 同步等級與形態
-                        if target_form >= 4:
+                        if single_max_lv:
+                            cat.set_upgrade(self.current_save, core.Upgrade(base=custom_base, plus=custom_plus))
+                        elif target_form >= 4:
                             cat.set_upgrade(self.current_save, core.Upgrade(base=60, plus=0))
                         elif target_form >= 3:
                             cat.set_upgrade(self.current_save, core.Upgrade(base=30, plus=0))
@@ -491,6 +499,10 @@ class BCSFE_Service:
 
                         if target_form > 1:
                             cat.set_form(target_form - 1, self.current_save)
+
+                        if single_max_talents and getattr(cat, "talents", None):
+                            for talent in cat.talents:
+                                talent.level = 10
 
                         unlock_results.append({"id": raw_str, "ok": True, "msg": f"ID {cat_id} 解鎖成功（形態 {target_form}）"})
 
@@ -503,20 +515,15 @@ class BCSFE_Service:
                 if failed:
                     print(f"[patch_advanced] 以下貓咪解鎖失敗：{failed}", flush=True)
 
-        tech_opts = advanced.get("tech")
-        if tech_opts and tech_opts.get("max_all_tech"):
-            max_tech = core.Upgrade(base=30, plus=10)
-            for skill in self.current_save.special_skills.skills:
-                skill.upgrade = max_tech
-
+        tech_opts = advanced.get("tech") or {}
         prog_opts = advanced.get("progress")
         if prog_opts:
             if prog_opts.get("max_gamatoto"):
                 # 校準 Gamatoto 上限至 130
                 self.current_save.gamatoto.level = 130
                 self.current_save.gamatoto.xp = 99999999
-            elif "gamatoto_level" in prog_opts:
-                self.current_save.gamatoto.level = self._clamp(prog_opts["gamatoto_level"], 130)
+            elif "gamatoto_level" in prog_opts and prog_opts["gamatoto_level"] is not None:
+                self.current_save.gamatoto.level = self._clamp(prog_opts["gamatoto_level"], 130, min_val=1)
             if prog_opts.get("best_gamatoto_members"):
                 members_name = core.GamatotoMembersName(self.current_save)
                 legend_members = members_name.get_all_rarity(4)
@@ -527,22 +534,34 @@ class BCSFE_Service:
                         helpers.append(core.Helper(member.member_id))
                 self.current_save.gamatoto.helpers = core.Helpers(helpers)
 
-        special_opts = advanced.get("special")
-        if special_opts:
-            if special_opts.get("all_cat_full"):
-                max_lv = core.Upgrade(base=80, plus=0)
-                cats_to_modify = []
-                for cat in self.current_save.cats.cats:
-                    if cat.id == 673:
-                        continue
-                    cat.unlock(self.current_save)
-                    cat.set_upgrade(self.current_save, max_lv)
-                    cats_to_modify.append(cat)
-                self.current_save.cats.fourth_form_cats(self.current_save, cats_to_modify, force=False, set_current_forms=True)
-            if special_opts.get("max_tech_full"):
-                max_tech = core.Upgrade(base=30, plus=10)
-                for skill in self.current_save.special_skills.skills:
-                    skill.upgrade = max_tech
+        special_opts = advanced.get("special") or {}
+        if special_opts.get("all_cat_full"):
+            max_lv = core.Upgrade(base=80, plus=0)
+            cats_to_modify = []
+            for cat in self.current_save.cats.cats:
+                if cat.id == 673:
+                    continue
+                cat.unlock(self.current_save)
+                cat.set_upgrade(self.current_save, max_lv)
+                cats_to_modify.append(cat)
+            self.current_save.cats.fourth_form_cats(self.current_save, cats_to_modify, force=False, set_current_forms=True)
+
+        if tech_opts.get("max_all_tech") or special_opts.get("max_tech_full"):
+            max_tech = core.Upgrade(base=30, plus=10)
+            for skill in self.current_save.special_skills.skills:
+                skill.upgrade = max_tech
+        elif tech_opts.get("max_skill_ids") and hasattr(self.current_save, "special_skills"):
+            valid_skills = self.current_save.special_skills.get_valid_skills()
+            max_tech = core.Upgrade(base=30, plus=10)
+            for raw_sid in tech_opts["max_skill_ids"]:
+                try:
+                    sid = int(raw_sid)
+                except (ValueError, TypeError):
+                    continue
+                if 0 <= sid < len(valid_skills):
+                    self.current_save.special_skills.set_upgrade(
+                        sid, max_tech, max_base=30, max_plus=10
+                    )
 
         return True
 
@@ -595,6 +614,18 @@ class BCSFE_Service:
                     chapter = self.current_save.story.chapters[i]
                     for stage in chapter.get_valid_treasure_stages():
                         stage.set_treasure(3)
+
+        real_chapters = self.current_save.story.get_real_chapters()
+        clear_story_chapters = updates.get("clear_story_chapters") or []
+        for idx in clear_story_chapters:
+            if isinstance(idx, int) and 0 <= idx < len(real_chapters):
+                real_chapters[idx].clear_chapter()
+
+        max_treasures_chapters = updates.get("max_treasures_chapters") or []
+        for idx in max_treasures_chapters:
+            if isinstance(idx, int) and 0 <= idx < len(real_chapters):
+                for stage in real_chapters[idx].get_valid_treasure_stages():
+                    stage.set_treasure(3)
 
         if updates.get("unlock_medals"):
             medal_names = core.core_data.get_medal_names(self.current_save)
@@ -675,121 +706,68 @@ class BCSFE_Service:
         if gold_pass is not None and hasattr(gold_pass, "remove_gold_pass"):
             gold_pass.remove_gold_pass(target_save)
 
-    async def transplant_account(
-        self,
-        source_tc: str, source_cc: str,
-        target_tc: str, target_cc: str,
-        country_code: str, game_version: str,
-    ):
-        """
-        高安全性數據內容移植 (Safe Transplant Pro Max)：
-        1. 下載來源帳與目標帳的進度物件。
-        2. 以「目標帳」為基底，保留所有身分標識與隱藏指紋。
-        3. 將「來源帳」的核心進度欄位 (PROGRESS_FIELDS) 用 deepcopy 覆蓋至目標帳。
-        4. 數據清理：重設所有時間軸欄位為目前時間，消除邏輯死角與封號標記。
-        5. 重新簽署存檔 (set_hash)。
-        """
+    def _clone_save_progress(self, source_save: core.SaveFile, target_save: core.SaveFile, log_prefix: str) -> None:
+        """Copy progress fields from source_save to target_save while preserving identity and scrubbing timestamps."""
         import copy
-        import time
+        import datetime
 
-        # ── Step 1：下載來源帳號 ───────────────────────────────────────
-        success, msg = await self.login_and_fetch(
-            source_tc, source_cc, country_code, game_version
-        )
-        if not success:
-            return None, f"來源帳號登入失敗：{msg}"
-        source_save = self.current_save
-
-        # ── Step 2：下載目標帳號 ───────────────────────────────────────
-        success, msg = await self.login_and_fetch(
-            target_tc, target_cc, country_code, game_version
-        )
-        if not success:
-            return None, f"目標帳號登入失敗：{msg}"
-        target_save = self.current_save
-        
-        # 取得目標帳號的 handler (用於稍後上傳)
-        target_handler = self.server_handler
-
-        # ── Step 3：執行安全注入 (精準覆蓋所有進度與狀態) ─────────────
-        # 定義必須從「目標空殼帳號」保留的身分關鍵欄位 (絕對不可被覆蓋)
-        IDENTITY_FIELDS = [
-            "inquiry_code", "password_refresh_token", "player_id", "os_value", 
-            "full_gameversion", "save_data_4_hash", "backup_counter", "backup_frame", 
+        identity_fields = {
+            "inquiry_code", "password_refresh_token", "player_id", "os_value",
+            "full_gameversion", "save_data_4_hash", "backup_counter", "backup_frame",
             "order_ids", "usl1", "usl2", "transfer_code", "confirmation_code",
             "data", "save_path", "package_name", "cc", "game_version",
             "energy_penalty_timestamp", "last_checked_energy_recovery_time", "date_int",
-            "server_handler"
-        ]
-        
-        # 需要重置為目前時間的欄位 (稍後獨立處理)
-        TIME_FIELDS = [
+            "server_handler",
+        }
+        time_fields = {
             "timestamp", "g_timestamp", "g_servertimestamp", "date", "server_timestamp",
             "g_timestamp_2", "g_servertimestamp_2", "m_gettimesave", "m_gettimesave_2",
             "m_dGetTimeSave2", "m_dGetTimeSave3", "unknown_timestamp", "last_checked_reward_time",
             "last_checked_expedition_time", "last_checked_zombie_time", "last_checked_castle_time",
-            "year", "month", "day"
-        ]
+            "year", "month", "day",
+        }
+        excluded_fields = identity_fields | time_fields
 
-        # 1. 拷貝所有【非身分】與【非時間】的欄位從 source 到 target
         for field, src_val in vars(source_save).items():
-            if field in IDENTITY_FIELDS or field in TIME_FIELDS:
+            if field in excluded_fields:
                 continue
             try:
                 setattr(target_save, field, copy.deepcopy(src_val))
             except Exception as e:
-                print(f"[transplant] skip copying field '{field}': {e}", flush=True)
+                print(f"[{log_prefix}] skip copying field '{field}': {e}", flush=True)
 
-        # 2. 刪除 target 中有但 source 中沒有的【非身分】欄位 (抹除目標帳號多出的解鎖殘留)
         for field in list(vars(target_save).keys()):
-            if field not in IDENTITY_FIELDS and field not in TIME_FIELDS:
-                if not hasattr(source_save, field):
-                    try:
-                        delattr(target_save, field)
-                    except Exception:
-                        pass
+            if field not in excluded_fields and not hasattr(source_save, field):
+                try:
+                    delattr(target_save, field)
+                except Exception:
+                    pass
 
-        # ── Step 4：數據指紋清理 (Data Scrubbing) ──────────────────────
         current_time = time.time()
-        
-        # 需要重置為目前時間的欄位
-        TIME_FIELDS = [
-            "timestamp", "g_timestamp", "g_servertimestamp", "date", "server_timestamp",
-            "g_timestamp_2", "g_servertimestamp_2", "m_gettimesave", "m_gettimesave_2",
-            "m_dGetTimeSave2", "m_dGetTimeSave3", "unknown_timestamp", "last_checked_reward_time",
-            "last_checked_expedition_time", "last_checked_zombie_time", "last_checked_castle_time"
-        ]
-        
-        for t_field in TIME_FIELDS:
+        now = datetime.datetime.fromtimestamp(current_time)
+        for t_field in time_fields - {"year", "month", "day"}:
             if hasattr(target_save, t_field):
                 old_val = getattr(target_save, t_field)
                 if isinstance(old_val, float):
                     setattr(target_save, t_field, float(current_time))
                 elif isinstance(old_val, int):
                     setattr(target_save, t_field, int(current_time))
-                elif hasattr(old_val, "year") and hasattr(old_val, "month"): # Is datetime
-                    import datetime
-                    setattr(target_save, t_field, datetime.datetime.fromtimestamp(current_time))
-                    
-        # 也手動更新獨立的時間欄位
+                elif hasattr(old_val, "year") and hasattr(old_val, "month"):
+                    setattr(target_save, t_field, now)
+
         if hasattr(target_save, "year"):
-            import datetime
-            now = datetime.datetime.fromtimestamp(current_time)
             target_save.year = now.year
             target_save.month = now.month
             target_save.day = now.day
 
-        # 消除潛在的封號標記與連線警告
         if hasattr(target_save, "show_ban_message"):
             target_save.show_ban_message = False
         if hasattr(target_save, "banned"):
             target_save.banned = False
 
-        # 同步新手教學狀態：如果來源帳號已過教學，目標帳號也必須清除
         if getattr(source_save, "tutorial_state", 0) > 0:
             core.StoryChapters.clear_tutorial(target_save)
 
-        # 同步新手登入禮狀態：如果來源檔已達30天，強置填滿防止新身分連線重置彈出；否則保留來源檔的實際進度
         if hasattr(target_save, "stamp_data") and target_save.stamp_data is not None:
             src_stamp = getattr(source_save, "stamp_data", None)
             if src_stamp is not None and src_stamp.current_stamp >= 30:
@@ -799,25 +777,40 @@ class BCSFE_Service:
                 target_save.stamp_data.current_stamp = src_stamp.current_stamp
                 target_save.stamp_data.collected_stamp = copy.deepcopy(src_stamp.collected_stamp)
 
-        # 重置黃金會員與每日獎勵計數為未使用狀態
         self._reset_gold_pass_for_clone(target_save)
-
-        # ── Step 5：重新計算校驗碼 ─────────────────────────────────────
         target_save.set_hash()
 
-        # 更新狀態準備上傳
+    async def transplant_account(
+        self,
+        source_tc: str, source_cc: str,
+        target_tc: str, target_cc: str,
+        country_code: str, game_version: str,
+    ):
+        """下載來源帳與目標帳，保留目標身分指紋並移植來源進度後上傳。"""
+        success, msg = await self.login_and_fetch(source_tc, source_cc, country_code, game_version)
+        if not success:
+            return None, f"來源帳號登入失敗：{msg}"
+        source_save = self.current_save
+
+        success, msg = await self.login_and_fetch(target_tc, target_cc, country_code, game_version)
+        if not success:
+            return None, f"目標帳號登入失敗：{msg}"
+        target_save = self.current_save
+        target_handler = self.server_handler
+
+        self._clone_save_progress(source_save, target_save, "transplant")
+
         self.current_save = target_save
         if target_handler:
             target_handler.save_file = target_save
             self.server_handler = target_handler
 
-        # ── Step 6：執行上傳到目標帳號 ─────────────────────────────────
         codes, msg_up = await self.upload()
         if not codes:
             return None, f"移植後上傳失敗：{msg_up}"
 
         return {
-            "new_transfer_code":     codes["transfer_code"],
+            "new_transfer_code": codes["transfer_code"],
             "new_confirmation_code": codes["confirmation_code"],
         }, "數據內容移植成功！進度已完全轉移至目標帳號。"
 
@@ -827,130 +820,37 @@ class BCSFE_Service:
         target_tc: str, target_cc: str,
         country_code: str, game_version: str,
     ):
-        """
-        還原資料庫中的存檔紀錄到指定的目標帳號（空殼）。
-        除 inquiry_code 等身分識別欄位外，完全複製進度。
-        """
+        """還原資料庫中的存檔紀錄到指定目標帳號或自動註冊全新空殼帳號。"""
         import copy
-        import time
         import base64
         from bc_editor_web.database import get_save_record
 
-        # 1. 從資料庫讀取來源存檔
         record = get_save_record(record_id)
         if not record:
             return None, "找不到指定的存檔紀錄"
-        
-        save_data_b64 = record["save_data_b64"]
+
         try:
-            # 解碼並載入存檔
-            save_bytes = base64.b64decode(save_data_b64)
+            save_bytes = base64.b64decode(record["save_data_b64"])
             source_save = core.SaveFile(dt=core.Data(save_bytes))
         except Exception as e:
             return None, f"解析歷史存檔失敗 (資料可能已損壞): {str(e)}"
 
-        # 2. 下載目標帳號或自動註冊全新帳號
         if target_tc and target_cc:
-            success, msg = await self.login_and_fetch(
-                target_tc, target_cc, country_code, game_version
-            )
+            success, msg = await self.login_and_fetch(target_tc, target_cc, country_code, game_version)
             if not success:
                 return None, f"目標帳號登入失敗：{msg}"
             target_save = self.current_save
             target_handler = self.server_handler
         else:
-            # 建立全新帳號流程：直接深拷貝來源存檔，然後調用 create_new_account() 取得全新 Inquiry Code 與憑證
             target_save = copy.deepcopy(source_save)
-            
-            # 設定正確的國家碼與版本
-            cc_obj = core.CountryCode.from_code(country_code)
-            gv_obj = core.GameVersion.from_string(game_version)
-            target_save.cc = cc_obj
-            target_save.game_version = gv_obj
-            
-            # 使用 ServerHandler 向伺服器註冊
+            target_save.cc = core.CountryCode.from_code(country_code)
+            target_save.game_version = core.GameVersion.from_string(game_version)
             target_handler = core.ServerHandler(target_save)
-            success = target_handler.create_new_account()
-            if not success:
+            if not target_handler.create_new_account():
                 return None, "自動註冊全新空殼帳號失敗，請稍後再試"
 
-        # 3. 複製欄位（除身分與時間欄位外）
-        IDENTITY_FIELDS = [
-            "inquiry_code", "password_refresh_token", "player_id", "os_value", 
-            "full_gameversion", "save_data_4_hash", "backup_counter", "backup_frame", 
-            "order_ids", "usl1", "usl2", "transfer_code", "confirmation_code",
-            "data", "save_path", "package_name", "cc", "game_version",
-            "energy_penalty_timestamp", "last_checked_energy_recovery_time", "date_int",
-            "server_handler"
-        ]
-        
-        TIME_FIELDS = [
-            "timestamp", "g_timestamp", "g_servertimestamp", "date", "server_timestamp",
-            "g_timestamp_2", "g_servertimestamp_2", "m_gettimesave", "m_gettimesave_2",
-            "m_dGetTimeSave2", "m_dGetTimeSave3", "unknown_timestamp", "last_checked_reward_time",
-            "last_checked_expedition_time", "last_checked_zombie_time", "last_checked_castle_time",
-            "year", "month", "day"
-        ]
+        self._clone_save_progress(source_save, target_save, "restore")
 
-        for field, src_val in vars(source_save).items():
-            if field in IDENTITY_FIELDS or field in TIME_FIELDS:
-                continue
-            try:
-                setattr(target_save, field, copy.deepcopy(src_val))
-            except Exception as e:
-                print(f"[restore] skip copying field '{field}': {e}", flush=True)
-
-        for field in list(vars(target_save).keys()):
-            if field not in IDENTITY_FIELDS and field not in TIME_FIELDS:
-                if not hasattr(source_save, field):
-                    try:
-                        delattr(target_save, field)
-                    except Exception:
-                        pass
-
-        # 4. 資料指紋清理
-        current_time = time.time()
-        for t_field in TIME_FIELDS:
-            if hasattr(target_save, t_field):
-                old_val = getattr(target_save, t_field)
-                if isinstance(old_val, float):
-                    setattr(target_save, t_field, float(current_time))
-                elif isinstance(old_val, int):
-                    setattr(target_save, t_field, int(current_time))
-                elif hasattr(old_val, "year") and hasattr(old_val, "month"):
-                    import datetime
-                    setattr(target_save, t_field, datetime.datetime.fromtimestamp(current_time))
-                    
-        if hasattr(target_save, "year"):
-            import datetime
-            now = datetime.datetime.fromtimestamp(current_time)
-            target_save.year = now.year
-            target_save.month = now.month
-            target_save.day = now.day
-
-        if hasattr(target_save, "show_ban_message"):
-            target_save.show_ban_message = False
-        if hasattr(target_save, "banned"):
-            target_save.banned = False
-
-        if getattr(source_save, "tutorial_state", 0) > 0:
-            core.StoryChapters.clear_tutorial(target_save)
-
-        # 同步新手登入禮狀態：如果來源檔已達30天，強置填滿防止新身分連線重置彈出；否則保留來源檔的實際進度
-        if hasattr(target_save, "stamp_data") and target_save.stamp_data is not None:
-            src_stamp = getattr(source_save, "stamp_data", None)
-            if src_stamp is not None and src_stamp.current_stamp >= 30:
-                target_save.stamp_data.current_stamp = 30
-                target_save.stamp_data.collected_stamp = [1] * 30
-            elif src_stamp is not None:
-                target_save.stamp_data.current_stamp = src_stamp.current_stamp
-                target_save.stamp_data.collected_stamp = copy.deepcopy(src_stamp.collected_stamp)
-
-        # 重置黃金會員與每日獎勵計數為未使用狀態
-        self._reset_gold_pass_for_clone(target_save)
-
-        # 5. 重新簽署並上傳
-        target_save.set_hash()
         self.current_save = target_save
         if target_handler:
             target_handler.save_file = target_save
@@ -961,16 +861,17 @@ class BCSFE_Service:
             return None, f"還原後上傳失敗：{msg_up}"
 
         return {
-            "new_transfer_code":     codes["transfer_code"],
+            "new_transfer_code": codes["transfer_code"],
             "new_confirmation_code": codes["confirmation_code"],
         }, "存檔還原成功！"
 
 class SessionManager:
-    def __init__(self, timeout_minutes=15, max_sessions=500):
+    def __init__(self, timeout_minutes: float | None = None, max_sessions: int | None = None):
         self._sessions: dict[str, dict] = {}
         self._lock = threading.Lock()
-        self._timeout = int(os.environ.get("SESSION_TIMEOUT_MINUTES", timeout_minutes)) * 60
-        self._max_sessions = int(os.environ.get("MAX_SESSIONS", max_sessions))
+        t_min = timeout_minutes if timeout_minutes is not None else float(os.environ.get("SESSION_TIMEOUT_MINUTES", 15))
+        self._timeout = t_min * 60
+        self._max_sessions = max_sessions if max_sessions is not None else int(os.environ.get("MAX_SESSIONS", 500))
 
     def create(self) -> str:
         session_id = str(uuid.uuid4())

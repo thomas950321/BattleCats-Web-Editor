@@ -17,7 +17,7 @@ classifiers = [
   "Programming Language :: Python :: 3.9",
   "Operating System :: OS Independent",
 ]
-dependencies = ["pyjwt", "requests", "pyyaml", "argparse"]
+dependencies = ["pyjwt", "requests", "pyyaml"]
 dynamic = ["version"]
 keywords = ["battle cats", "save editor", "hacking"]
 

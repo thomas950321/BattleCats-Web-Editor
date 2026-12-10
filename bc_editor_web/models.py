@@ -133,9 +133,9 @@ class ItemUpdate(BaseModel):
 
 class AdvancedOptions(BaseModel):
     cats: Optional[Dict[str, Any]] = None
-    tech: Optional[Dict[str, bool]] = None
-    progress: Optional[Dict[str, bool]] = None
-    special: Optional[Dict[str, bool]] = None
+    tech: Optional[Dict[str, Any]] = None
+    progress: Optional[Dict[str, Any]] = None
+    special: Optional[Dict[str, Any]] = None
     talent_orbs_option: Optional[str] = None
 
 class StageOptions(BaseModel):
@@ -147,6 +147,8 @@ class StageOptions(BaseModel):
     max_treasures_world: Optional[bool] = None
     max_treasures_future: Optional[bool] = None
     max_treasures_cosmos: Optional[bool] = None
+    clear_story_chapters: Optional[List[int]] = None
+    max_treasures_chapters: Optional[List[int]] = None
     unlock_medals: Optional[bool] = None
     clear_legend: Optional[bool] = None
     clear_true_leg: Optional[bool] = None
@@ -157,29 +159,6 @@ class SavePatchRequest(BaseModel):
     stages: Optional[StageOptions] = None
     advanced: Optional[AdvancedOptions] = None
 
-class SaveDataResponse(BaseModel):
-    inquiry_code: str
-    catfood: int
-    xp: int
-    np: int
-    leadership: int
-    normal_tickets: int
-    rare_tickets: int
-    platinum_tickets: int
-    legend_tickets: int
-    platinum_shards: int
-    tutorial_cleared: bool
-    battle_items: List[int]
-    catamins: List[int]
-    catseyes: List[int]
-    catfruit: List[int]
-    base_materials: List[int]
-    talent_orbs: List[Dict]
-    labyrinth_medals: List[int]
-    event_lucky_tickets: int
-    play_time: int
-    gold_pass_renewal_times: int
-    banned: bool = False
 
 class CarouselSlide(BaseModel):
     id: Optional[str] = None

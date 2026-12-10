@@ -1,4 +1,3 @@
-import os
 from datetime import datetime, timezone, timedelta
 from typing import Dict, Any, Tuple, List
 from bc_editor_web import database
@@ -65,6 +64,8 @@ DEFAULT_ADVANCED_FEATURE_TOGGLES: Dict[str, bool] = {
     "max_talents": True,
     # 獲得特定貓咪 (批次)
     "cats_batch": True,
+    # 科技等級
+    "max_all_tech": True,
     # 加碼多多
     "max_gamatoto": True,
     "best_members": True,

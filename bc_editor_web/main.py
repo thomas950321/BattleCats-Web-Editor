@@ -15,7 +15,6 @@ from bc_editor_web.models import SaveLogin, SavePatchRequest, TransplantRequest,
 from bc_editor_web.service import session_manager, BCSFE_Service
 from bc_editor_web import scanner
 import uvicorn
-import traceback
 import sys
 
 # 確保能加載 src 中的 bcsfe 模組
@@ -26,12 +25,7 @@ if src_path not in sys.path:
 
 from bcsfe import core
 
-# EDITOR_PASSWORD = os.environ.get("EDITOR_PASSWORD")
 ADMIN_PASSWORD = os.environ.get("ADMIN_PASSWORD")
-
-# 修改頁密碼機制暫時註解，僅保留歷史存檔/後台管理密碼
-# if not EDITOR_PASSWORD or not ADMIN_PASSWORD:
-#     raise RuntimeError("EDITOR_PASSWORD and ADMIN_PASSWORD must be configured")
 if not ADMIN_PASSWORD:
     raise RuntimeError("ADMIN_PASSWORD must be configured")
 
@@ -559,6 +553,20 @@ async def patch_save(updates: SavePatchRequest, x_session_token: str = Header(..
         ):
             if not adv_toggles.get(stage_key, True):
                 stages_payload[stage_key] = False
+        if stages_payload.get("clear_story_chapters"):
+            stages_payload["clear_story_chapters"] = [
+                c for c in stages_payload["clear_story_chapters"]
+                if (0 <= c <= 2 and adv_toggles.get("clear_world", True))
+                or (3 <= c <= 5 and adv_toggles.get("clear_future", True))
+                or (6 <= c <= 8 and adv_toggles.get("clear_cosmos", True))
+            ]
+        if stages_payload.get("max_treasures_chapters"):
+            stages_payload["max_treasures_chapters"] = [
+                c for c in stages_payload["max_treasures_chapters"]
+                if (0 <= c <= 2 and adv_toggles.get("max_treasures_world", True))
+                or (3 <= c <= 5 and adv_toggles.get("max_treasures_future", True))
+                or (6 <= c <= 8 and adv_toggles.get("max_treasures_cosmos", True))
+            ]
         svc.patch_stages(stages_payload)
 
     if _has_effective_change(updates.advanced):
@@ -577,10 +585,16 @@ async def patch_save(updates: SavePatchRequest, x_session_token: str = Header(..
                     cats_dict[cat_key] = False
             if not adv_toggles.get("cats_batch", True):
                 cats_dict["unlock_cat_ids"] = None
+                cats_dict["single_cat_options"] = None
+        tech_dict = adv_payload.get("tech")
+        if isinstance(tech_dict, dict) and not adv_toggles.get("max_all_tech", True):
+            tech_dict["max_all_tech"] = False
+            tech_dict["max_skill_ids"] = None
         prog_dict = adv_payload.get("progress")
         if isinstance(prog_dict, dict):
             if not adv_toggles.get("max_gamatoto", True):
                 prog_dict["max_gamatoto"] = False
+                prog_dict["gamatoto_level"] = None
             if not adv_toggles.get("best_members", True):
                 prog_dict["best_gamatoto_members"] = False
         await svc.patch_advanced(adv_payload)

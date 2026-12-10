@@ -1,4 +1,3 @@
-import os
 import uuid
 from typing import List, Dict, Any
 from bc_editor_web import database

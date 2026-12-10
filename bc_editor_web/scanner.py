@@ -3,25 +3,9 @@ bc_editor_web/scanner.py
 帳號安全性深度診斷模組
 基於 account-security-analyzer Skill 的診斷協議實作
 """
-from __future__ import annotations
 from bcsfe import core
 from datetime import datetime
 import time
-from typing import TYPE_CHECKING
-
-if TYPE_CHECKING:
-    pass
-
-
-# ── PONOS statusCode 對照表（與 service.py 共用邏輯）
-PONOS_ERROR_MAP = {
-    101: "認證失敗：轉移碼或認證碼錯誤",
-    111: "帳號驗證失敗：地區或版本不符",
-    104: "帳號不存在：轉移碼已失效",
-    107: "伺服器維護中",
-    400: "請求格式錯誤",
-    429: "請求過於頻繁",
-}
 
 # ── 安全閾值常數
 CATFOOD_CRITICAL = 45_000

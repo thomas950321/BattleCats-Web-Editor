@@ -138,3 +138,41 @@ def test_patch_items_zero_renewal_times_removes_gold_pass(monkeypatch):
     assert gold_pass.total_renewal_times == 0
     assert gold_pass.end_date_total == 0.0
     assert gold_pass.claimed_rewards == {}
+
+
+def test_reset_gold_pass_for_clone_clears_nyanko_club_and_login_5100():
+    from bcsfe.core.game.catbase.nyanko_club import NyankoClub
+
+    service, login_mock = build_service_with_save()
+    club = NyankoClub(
+        officer_id=12345,
+        total_renewal_times=2,
+        start_date_now=1700000000.0,
+        end_date_now=1702592000.0,
+        start_date_next=1702592000.0,
+        end_date_next=1705184000.0,
+        start_date_total=1700000000.0,
+        end_date_total=1705184000.0,
+        time_error_end=1700000000.0,
+        total_state_updates=2,
+        login_bonus_date=1702592000.0,
+        claimed_rewards={0: 2, 1: 2},
+        remaing_days_popup=1700000000.0,
+        first_popup_flag=True,
+        badge_flag=True,
+    )
+    service.current_save.officer_pass.gold_pass = club
+    login_mock.count = 20
+
+    service._reset_gold_pass_for_clone(service.current_save)
+
+    assert club.officer_id == -1
+    assert club.total_renewal_times == 0
+    assert club.total_state_updates == 0
+    assert club.claimed_rewards == {}
+    assert club.login_bonus_date == 0.0
+    assert club.time_error_end == 0.0
+    assert club.remaing_days_popup == 0.0
+    assert club.first_popup_flag is False
+    assert club.badge_flag is False
+    assert login_mock.count == 0

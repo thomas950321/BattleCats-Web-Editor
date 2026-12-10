@@ -667,6 +667,14 @@ class BCSFE_Service:
         return None, "上傳至遊戲伺服器失敗，請稍後再試"
 
 
+    @staticmethod
+    def _reset_gold_pass_for_clone(target_save: core.SaveFile) -> None:
+        """Reset gold pass and login 5100 state so cloned accounts start with unused membership."""
+        officer_pass = getattr(target_save, "officer_pass", None)
+        gold_pass = getattr(officer_pass, "gold_pass", None) if officer_pass is not None else None
+        if gold_pass is not None and hasattr(gold_pass, "remove_gold_pass"):
+            gold_pass.remove_gold_pass(target_save)
+
     async def transplant_account(
         self,
         source_tc: str, source_cc: str,
@@ -790,6 +798,9 @@ class BCSFE_Service:
             elif src_stamp is not None:
                 target_save.stamp_data.current_stamp = src_stamp.current_stamp
                 target_save.stamp_data.collected_stamp = copy.deepcopy(src_stamp.collected_stamp)
+
+        # 重置黃金會員與每日獎勵計數為未使用狀態
+        self._reset_gold_pass_for_clone(target_save)
 
         # ── Step 5：重新計算校驗碼 ─────────────────────────────────────
         target_save.set_hash()
@@ -934,6 +945,9 @@ class BCSFE_Service:
             elif src_stamp is not None:
                 target_save.stamp_data.current_stamp = src_stamp.current_stamp
                 target_save.stamp_data.collected_stamp = copy.deepcopy(src_stamp.collected_stamp)
+
+        # 重置黃金會員與每日獎勵計數為未使用狀態
+        self._reset_gold_pass_for_clone(target_save)
 
         # 5. 重新簽署並上傳
         target_save.set_hash()

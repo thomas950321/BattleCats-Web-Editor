@@ -823,6 +823,7 @@ class BCSFE_Service:
 
     async def upload(self):
         ret_codes = None
+        old_inquiry_code = getattr(self.current_save, "inquiry_code", "") or ""
         if not self.server_handler:
             if self.current_save:
                 # 模擬上傳成功
@@ -834,6 +835,29 @@ class BCSFE_Service:
                 ret_codes = await asyncio.to_thread(self.server_handler.get_codes)
             
         if ret_codes:
+            new_inquiry_code = getattr(self.current_save, "inquiry_code", "") or ""
+            if (
+                self.is_vip
+                and self.vip_code
+                and old_inquiry_code
+                and new_inquiry_code
+                and old_inquiry_code.strip().lower() != new_inquiry_code.strip().lower()
+            ):
+                try:
+                    from bc_editor_web import vip_manager
+                    synced = await asyncio.to_thread(
+                        vip_manager.sync_bound_inquiry,
+                        self.vip_code,
+                        old_inquiry_code,
+                        new_inquiry_code,
+                    )
+                    if synced:
+                        old_m = (old_inquiry_code[:4] + "****") if len(old_inquiry_code) >= 4 else "****"
+                        new_m = (new_inquiry_code[:4] + "****") if len(new_inquiry_code) >= 4 else "****"
+                        print(f"[VIP] 詢問碼於上傳時變更，已同步更新 VIP 綁定: {old_m} -> {new_m}", flush=True)
+                except Exception as sync_err:
+                    print(f"[VIP] 同步更新綁定詢問碼失敗: {sync_err}", flush=True)
+
             masked_tc = (ret_codes[0][:4] + "****") if len(ret_codes[0]) >= 4 else "****"
             print(f"[SUCCESS] 存檔上傳成功！轉移碼: {masked_tc}", flush=True)
             

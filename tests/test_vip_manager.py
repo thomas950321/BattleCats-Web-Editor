@@ -227,3 +227,79 @@ def test_vip_validate_bypasses_cache_on_consume_and_checks_save(fake_db, monkeyp
     assert ok2 is False
     assert "寫入失敗" in err2
 
+
+def test_vip_sync_bound_inquiry(fake_db):
+    from bc_editor_web import vip_manager
+
+    rec = vip_manager.generate_vip_code(valid_days=1, daily_limit=0, max_total_uses=2, max_inquiries=1)
+    code = rec["code"]
+
+    ok, _, _ = vip_manager.validate_vip_code(code, inquiry_code="old_inq_11", consume=True)
+    assert ok is True
+
+    # 未綁定的舊詢問碼不應被替換
+    assert vip_manager.sync_bound_inquiry(code, "other_inq", "new_inq_22") is False
+
+    # 同步替換為新詢問碼後，新詢問碼應可直接通過驗證而不觸發綁定上限
+    assert vip_manager.sync_bound_inquiry(code, "OLD_INQ_11", "new_inq_22") is True
+    ok2, err2, info2 = vip_manager.validate_vip_code(code, inquiry_code="new_inq_22", consume=True)
+    assert ok2 is True, err2
+    assert info2["bound_count"] == 1
+    assert info2["total_used"] == 2
+
+
+def test_upload_syncs_vip_bound_inquiry_when_inquiry_changes(fake_db, monkeypatch):
+    import asyncio
+    from bc_editor_web import database, vip_manager
+    from bc_editor_web.service import BCSFE_Service
+
+    monkeypatch.setattr(database, "insert_save_history", lambda **kwargs: None, raising=False)
+
+    rec = vip_manager.generate_vip_code(valid_days=1, daily_limit=0, max_total_uses=2, max_inquiries=1)
+    code = rec["code"]
+    ok, _, _ = vip_manager.validate_vip_code(code, inquiry_code="old_inq_aa", consume=True)
+    assert ok is True
+
+    class FakeData:
+        def to_base_64(self):
+            return "ZmFrZQ=="
+
+    class FakeSave:
+        inquiry_code = "old_inq_aa"
+        catfood = 0
+        xp = 0
+        np = 0
+        leadership = 0
+        normal_tickets = 0
+        rare_tickets = 0
+        platinum_tickets = 0
+        legend_tickets = 0
+
+        def to_data(self):
+            return FakeData()
+
+    class FakeHandler:
+        def __init__(self, save):
+            self.save = save
+
+        def get_codes(self):
+            # 模擬上傳時因憑證重建導致 inquiry_code 被更換
+            self.save.inquiry_code = "new_inq_bb"
+            return ("NEWTC1234", "5678")
+
+    svc = BCSFE_Service()
+    svc.current_save = FakeSave()
+    svc.server_handler = FakeHandler(svc.current_save)
+    svc.is_vip = True
+    svc.vip_code = code
+
+    codes, msg = asyncio.run(svc.upload())
+    assert codes == {"transfer_code": "NEWTC1234", "confirmation_code": "5678"}
+    assert msg == "成功"
+
+    # 使用新詢問碼再次登入驗證，應成功通過
+    ok2, err2, info2 = vip_manager.validate_vip_code(code, inquiry_code="new_inq_bb", consume=True)
+    assert ok2 is True, err2
+    assert info2["bound_count"] == 1
+    assert info2["total_used"] == 2
+

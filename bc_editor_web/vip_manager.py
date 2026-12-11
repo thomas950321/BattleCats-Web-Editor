@@ -115,6 +115,45 @@ def delete_vip_code(code: str) -> bool:
         return True
 
 
+def sync_bound_inquiry(code: str, old_inquiry_code: str, new_inquiry_code: str) -> bool:
+    """當上傳過程因憑證重建導致 inquiry_code 變更時，將 VIP 綁定清單中的舊詢問碼同步替換為新詢問碼。"""
+    clean = (code or "").strip().upper()
+    old_inq = (old_inquiry_code or "").strip().lower()
+    new_inq = (new_inquiry_code or "").strip().lower()
+    if not clean or not old_inq or not new_inq or old_inq == new_inq:
+        return False
+
+    with _vip_lock:
+        licenses = _load_all_licenses(use_cache=False)
+        rec = licenses.get(clean)
+        if not isinstance(rec, dict):
+            return False
+
+        bound = list(rec.get("bound_inquiries") or [])
+        updated: List[str] = []
+        replaced = False
+        seen = set()
+        for entry in bound:
+            norm = str(entry).strip().lower()
+            if norm == old_inq:
+                replaced = True
+                target = new_inq
+            else:
+                target = norm
+            if target and target not in seen:
+                seen.add(target)
+                updated.append(target)
+
+        if not replaced:
+            return False
+
+        rec["bound_inquiries"] = updated
+        licenses[clean] = rec
+        if not _save_all_licenses(licenses):
+            raise RuntimeError("同步更新 VIP 綁定詢問碼至資料庫失敗")
+        return True
+
+
 def validate_vip_code(
     code: Optional[str],
     inquiry_code: Optional[str] = None,

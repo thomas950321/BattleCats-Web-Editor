@@ -3042,9 +3042,16 @@ document.addEventListener('DOMContentLoaded', () => {
                 ? `${item.total_used || 0} / ${item.max_total_uses}`
                 : `${item.total_used || 0} / 不限`;
             const boundArr = item.bound_inquiries || [];
+            const maskedBoundArr = item.bound_inquiries_masked || boundArr.map(c => {
+                const s = String(c || '');
+                return s.length >= 4 ? `${s.slice(0, 4)}****` : '****';
+            });
             const boundText = (item.max_inquiries && item.max_inquiries > 0)
                 ? `${boundArr.length} / ${item.max_inquiries}`
                 : `${boundArr.length} / 不限`;
+            const boundListHtml = maskedBoundArr.length > 0
+                ? `<div style="font-family: monospace; font-size: 11px; color: var(--muted); margin-top: 2px;">${maskedBoundArr.map(c => escapeHtml(c)).join(', ')}</div>`
+                : '';
 
             const dailyText = (item.daily_limit === 0) ? '每日不限' : `${item.daily_limit || 10} 次/日`;
 
@@ -3060,7 +3067,7 @@ document.addEventListener('DOMContentLoaded', () => {
                     <td data-label="開啟時間" style="font-size: 11px; color: var(--muted);">${escapeHtml(createdText)}</td>
                     <td data-label="有效期限" style="font-size: 11px; color: var(--muted);">${escapeHtml(expText)}</td>
                     <td data-label="每日 / 總次數">${escapeHtml(dailyText)}（累計 ${escapeHtml(totalText)}）</td>
-                    <td data-label="綁定帳號">${escapeHtml(boundText)}</td>
+                    <td data-label="綁定帳號">${escapeHtml(boundText)}${boundListHtml}</td>
                     <td data-label="備註">${escapeHtml(item.note || '-')}</td>
                     <td data-label="操作">
                         <span class="vip-actions-cell">

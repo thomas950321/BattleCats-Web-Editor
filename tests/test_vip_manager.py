@@ -65,10 +65,15 @@ def test_vip_generate_validate_toggle_delete(fake_db):
     assert ok is False
     assert "綁定達上限" in err
 
-    # 同一詢問碼再消耗一次（達 max_total_uses=2）
-    ok, _, info = vip_manager.validate_vip_code(code, inquiry_code="inq_1111", consume=True)
+    # 同一詢問碼（含大小寫差異）再消耗一次（達 max_total_uses=2）
+    ok, _, info = vip_manager.validate_vip_code(code, inquiry_code="INQ_1111", consume=True)
     assert ok is True
     assert info["total_used"] == 2
+
+    # 後台列表應包含遮罩後的綁定詢問碼
+    listed = vip_manager.list_vip_codes()
+    target_item = next(x for x in listed if x["code"] == code)
+    assert target_item["bound_inquiries_masked"] == ["inq_****"]
 
     # 第 3 次應達總次數上限
     ok, err, _ = vip_manager.validate_vip_code(code, inquiry_code="inq_1111", consume=False)

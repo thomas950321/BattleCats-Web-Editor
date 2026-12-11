@@ -81,6 +81,11 @@ def list_vip_codes() -> List[Dict[str, Any]]:
         item.setdefault("code", code)
         expires_at = float(item.get("expires_at") or 0)
         item["is_expired"] = (expires_at > 0 and now > expires_at)
+        raw_bound = item.get("bound_inquiries") or []
+        item["bound_inquiries_masked"] = [
+            (str(c)[:4] + "****") if len(str(c)) >= 4 else "****"
+            for c in raw_bound
+        ]
         result.append(item)
     result.sort(key=lambda x: float(x.get("created_at") or 0), reverse=True)
     return result
@@ -146,11 +151,12 @@ def validate_vip_code(
             return False, "此 VIP 序號已達總使用次數上限", None
 
         dirty = False
-        inq = (inquiry_code or "").strip()
+        inq = (inquiry_code or "").strip().lower()
         if inq:
             max_inq = int(rec.get("max_inquiries") or 0)
             bound = list(rec.get("bound_inquiries") or [])
-            if inq not in bound:
+            bound_norm = {str(b).strip().lower() for b in bound}
+            if inq not in bound_norm:
                 if max_inq > 0 and len(bound) >= max_inq:
                     return False, f"此 VIP 序號已綁定達上限（最多 {max_inq} 個遊戲帳號）", None
                 bound.append(inq)

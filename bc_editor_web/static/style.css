@@ -830,6 +830,7 @@ html, body {
 
 .header-logo-wrap {
     display: flex;
+    flex-direction: column;
     justify-content: center;
     align-items: center;
     margin: 40px auto 40px;
@@ -2181,7 +2182,7 @@ div.hero-news-card {
 }
 
 .guide-brand-link img {
-    width: 32px;
+    width: auto;
     height: 32px;
     object-fit: contain;
 }
@@ -2491,5 +2492,182 @@ div.hero-news-card {
     .guide-btn-back {
         padding: 6px 12px;
         font-size: 13px;
+    }
+}
+
+/* =========================================
+   首頁語意標題與 SSR 說明區塊
+   ========================================= */
+.site-seo-h1 {
+    margin: 6px 0 0 0;
+    font-size: 1rem;
+    font-weight: 800;
+    color: #222222;
+    letter-spacing: 0.02em;
+    line-height: 1.4;
+    text-align: center;
+}
+
+.seo-overview-section {
+    background: #FFFFFF;
+    border: 3px solid #222222;
+    border-radius: 18px;
+    box-shadow: 0 5px 0 #222222;
+    padding: 24px 22px;
+    margin-top: 28px;
+    color: #222222;
+    line-height: 1.75;
+    font-size: 15px;
+}
+
+.seo-overview-title {
+    margin: 0 0 12px 0;
+    font-size: 1.35rem;
+    font-weight: 900;
+    color: #1A1A1A;
+}
+
+.seo-overview-lead {
+    margin: 0 0 18px 0;
+    color: #333333;
+}
+
+.seo-overview-section a {
+    color: #B44300;
+    font-weight: 700;
+    text-decoration: underline;
+    text-underline-offset: 2px;
+}
+
+.seo-overview-section a:hover {
+    color: #8A3300;
+}
+
+.seo-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 14px;
+    margin-bottom: 18px;
+}
+
+.seo-card {
+    background: #FFFDF8;
+    border: 2px solid #222222;
+    border-radius: 14px;
+    padding: 16px;
+}
+
+.seo-card h3 {
+    margin: 0 0 8px 0;
+    font-size: 1.05rem;
+    font-weight: 800;
+    color: #1A1A1A;
+}
+
+.seo-card p,
+.seo-card ol {
+    margin: 0;
+    color: #333333;
+}
+
+.seo-steps {
+    padding-left: 20px;
+}
+
+.seo-steps li {
+    margin-bottom: 6px;
+}
+
+.seo-subtitle {
+    margin: 22px 0 10px 0;
+    font-size: 1.15rem;
+    font-weight: 800;
+    color: #1A1A1A;
+}
+
+.seo-faq-preview {
+    display: grid;
+    gap: 10px;
+    margin-bottom: 18px;
+}
+
+.seo-faq-item {
+    background: #FFFDF8;
+    border: 2px solid #222222;
+    border-radius: 12px;
+    padding: 12px 14px;
+}
+
+.seo-faq-item h3 {
+    margin: 0 0 4px 0;
+    font-size: 0.98rem;
+    font-weight: 800;
+}
+
+.seo-faq-item p {
+    margin: 0;
+    color: #333333;
+}
+
+.seo-guide-links {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-top: 16px;
+}
+
+.seo-overview-section .seo-pill-link {
+    display: inline-flex;
+    align-items: center;
+    min-height: 48px;
+    padding: 10px 18px;
+    background: #F6C825;
+    color: #1A1A1A;
+    border: 2px solid #222222;
+    border-radius: 9999px;
+    box-shadow: 0 3px 0 #222222;
+    font-weight: 800;
+    font-size: 14px;
+    text-decoration: none;
+    transition: transform 0.1s ease, box-shadow 0.1s ease;
+}
+
+.seo-overview-section .seo-pill-link:hover {
+    background: #FFD84D;
+    color: #1A1A1A;
+    transform: translateY(1px);
+    box-shadow: 0 2px 0 #222222;
+}
+
+button.footer-link-btn {
+    background: transparent;
+    border: none;
+    padding: 6px 4px;
+    min-height: 40px;
+    font: inherit;
+    cursor: pointer;
+}
+
+button.nav-drawer-install-btn {
+    width: 100%;
+    border: 2px solid #222222;
+    font: inherit;
+    cursor: pointer;
+}
+
+@media (max-width: 640px) {
+    .seo-overview-section {
+        padding: 18px 14px;
+        font-size: 14px;
+    }
+    .seo-grid {
+        grid-template-columns: 1fr;
+    }
+    .seo-guide-links {
+        flex-direction: column;
+    }
+    .seo-overview-section .seo-pill-link {
+        justify-content: center;
+        width: 100%;
     }
 }

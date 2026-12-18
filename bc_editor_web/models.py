@@ -247,3 +247,6 @@ class VipGenerateRequest(BaseModel):
     max_total_uses: int = 0
     max_inquiries: int = 1
     note: str = ""
+
+class AnalyticsEventRequest(BaseModel):
+    event: str

@@ -5,12 +5,14 @@ load_dotenv()
 
 from typing import Optional
 from fastapi import FastAPI, HTTPException, Request, Header, Depends, UploadFile, File
-from fastapi.responses import JSONResponse, FileResponse
+from datetime import datetime, timezone
+from fastapi.responses import JSONResponse, FileResponse, Response
 from fastapi.staticfiles import StaticFiles
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.middleware.gzip import GZipMiddleware
 # pyrefly: ignore [missing-import]
-from bc_editor_web.models import SaveLogin, SavePatchRequest, TransplantRequest, RestoreRequest, CarouselUpdateRequest, NewsUpdateRequest, SystemSettingsUpdateRequest, VipVerifyRequest, VipGenerateRequest
+from bc_editor_web.models import SaveLogin, SavePatchRequest, TransplantRequest, RestoreRequest, CarouselUpdateRequest, NewsUpdateRequest, SystemSettingsUpdateRequest, VipVerifyRequest, VipGenerateRequest, AnalyticsEventRequest
+from bc_editor_web import analytics
 # pyrefly: ignore [missing-import]
 from bc_editor_web.service import session_manager, BCSFE_Service
 from bc_editor_web import scanner
@@ -222,7 +224,12 @@ async def add_security_headers(request: Request, call_next):
     response = await call_next(request)
     path = request.url.path
     if path.startswith("/static/"):
-        response.headers.setdefault("Cache-Control", "public, max-age=86400")
+        if request.query_params.get("v"):
+            response.headers.setdefault("Cache-Control", "public, max-age=2592000, immutable")
+        else:
+            response.headers.setdefault("Cache-Control", "public, max-age=86400")
+    elif path in ("/", "/faq") or path.startswith("/guide/"):
+        response.headers.setdefault("Cache-Control", "no-cache")
     elif path in ("/robots.txt", "/sitemap.xml", "/manifest.json"):
         response.headers.setdefault("Cache-Control", "public, max-age=3600")
     elif path.startswith("/api/public/"):
@@ -313,46 +320,113 @@ async def startup_event():
     except Exception as e:
         print(f"[startup] site_configs cache warmup skipped: {e}", flush=True)
 
-# 定期清理過期 session 與 IP 限制計數器（每 2 分鐘）
+# 定期清理過期 session、IP 限制計數器（每 2 分鐘）與過期／用完滿 2 天的 VIP 序號（每 1 小時）
 @app.on_event("startup")
 async def schedule_session_cleanup():
     import asyncio
     async def cleanup_loop():
+        tick = 0
+        # 啟動時先嘗試清理一次過期／額度耗盡滿 2 天的 VIP 序號
+        try:
+            from bc_editor_web import vip_manager
+            purged = vip_manager.purge_expired_vip_codes()
+            if purged:
+                print(f"[vip] startup purged {purged} expired/exhausted codes", flush=True)
+        except Exception as e:
+            print(f"[vip] startup purge warning: {e}", flush=True)
         while True:
             await asyncio.sleep(120)
+            tick += 1
             expired = session_manager.cleanup_expired()
             if expired:
                 print(f"[session] cleaned {expired} expired sessions", flush=True)
             login_limiter.cleanup()
+            if tick % 30 == 0:
+                try:
+                    from bc_editor_web import vip_manager
+                    purged = vip_manager.purge_expired_vip_codes()
+                    if purged:
+                        print(f"[vip] purged {purged} expired/exhausted codes", flush=True)
+                except Exception as e:
+                    print(f"[vip] periodic purge warning: {e}", flush=True)
     asyncio.create_task(cleanup_loop())
 
 # 掛載靜態檔案 (使用相對路徑)
 static_path = os.path.join(current_dir, "static")
 app.mount("/static", StaticFiles(directory=static_path), name="static")
 
+def _track_page_view(request: Request, metric_key: str) -> None:
+    ua = request.headers.get("user-agent", "")
+    if analytics.is_bot(ua):
+        return
+    ip = get_client_ip(request)
+    analytics.schedule_track_event(metric_key, bucket="visitor", actor_raw=f"{ip}|{ua[:120]}")
+
 @app.get("/")
-async def root():
+async def root(request: Request):
+    _track_page_view(request, "pv_home")
     return FileResponse(os.path.join(static_path, "index.html"))
 
 @app.get("/robots.txt", include_in_schema=False)
 async def robots_txt():
     return FileResponse(os.path.join(static_path, "robots.txt"), media_type="text/plain")
 
+SITE_BASE_URL = "https://battlecats-web-editor.malaysiawest.cloudapp.azure.com"
+
+PUBLIC_SITEMAP_PAGES = [
+    ("/", "index.html", "weekly", "1.0"),
+    ("/guide/transfer-code", os.path.join("guides", "transfer-code.html"), "monthly", "0.8"),
+    ("/faq", os.path.join("guides", "faq.html"), "monthly", "0.8"),
+    ("/guide/safety", os.path.join("guides", "safety.html"), "monthly", "0.8"),
+]
+
+
+def _get_file_lastmod(filepath: str) -> str:
+    today = datetime.now(timezone.utc).date()
+    try:
+        mtime = os.path.getmtime(filepath)
+        file_date = datetime.fromtimestamp(mtime, tz=timezone.utc).date()
+        return min(file_date, today).isoformat()
+    except OSError:
+        return today.isoformat()
+
+
 @app.get("/sitemap.xml", include_in_schema=False)
 async def sitemap_xml():
-    return FileResponse(os.path.join(static_path, "sitemap.xml"), media_type="application/xml")
+    url_entries = []
+    for route_path, rel_file, changefreq, priority in PUBLIC_SITEMAP_PAGES:
+        full_path = os.path.join(static_path, rel_file)
+        lastmod = _get_file_lastmod(full_path)
+        url_entries.append(
+            "  <url>\n"
+            f"    <loc>{SITE_BASE_URL}{route_path}</loc>\n"
+            f"    <lastmod>{lastmod}</lastmod>\n"
+            f"    <changefreq>{changefreq}</changefreq>\n"
+            f"    <priority>{priority}</priority>\n"
+            "  </url>"
+        )
+    xml_body = (
+        '<?xml version="1.0" encoding="UTF-8"?>\n'
+        '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
+        + "\n".join(url_entries)
+        + "\n</urlset>\n"
+    )
+    return Response(content=xml_body, media_type="application/xml")
 
 @app.get("/guide/transfer-code", include_in_schema=False)
-async def guide_transfer_code():
-        return FileResponse(os.path.join(static_path, "guides", "transfer-code.html"))
+async def guide_transfer_code(request: Request):
+    _track_page_view(request, "pv_guide_transfer")
+    return FileResponse(os.path.join(static_path, "guides", "transfer-code.html"))
 
 @app.get("/guide/safety", include_in_schema=False)
-async def guide_safety():
-        return FileResponse(os.path.join(static_path, "guides", "safety.html"))
+async def guide_safety(request: Request):
+    _track_page_view(request, "pv_guide_safety")
+    return FileResponse(os.path.join(static_path, "guides", "safety.html"))
 
 @app.get("/faq", include_in_schema=False)
-async def faq():
-        return FileResponse(os.path.join(static_path, "guides", "faq.html"))
+async def faq(request: Request):
+    _track_page_view(request, "pv_faq")
+    return FileResponse(os.path.join(static_path, "guides", "faq.html"))
     
 @app.get("/sw.js", include_in_schema=False)
 async def service_worker():
@@ -392,6 +466,7 @@ async def login(
 
     sys_settings = get_system_settings()
     if sys_settings.get("status") != "normal" and not vip_info:
+        analytics.schedule_track_event("login_blocked_maint")
         msg = sys_settings.get("maintenance_message") or "伺服器維護中，修改器暫停開放，請稍後再試。"
         raise HTTPException(status_code=503, detail=msg)
 
@@ -405,6 +480,7 @@ async def login(
     )
     if not success:
         session_manager.delete(session_id)
+        analytics.schedule_track_event("login_fail")
         raise HTTPException(status_code=400, detail=message)
 
     # 檢查同詢問碼（同隻帳號）每日修改次數限制
@@ -432,10 +508,24 @@ async def login(
         allowed, limit_msg, current_count, max_limit = check_inquiry_daily_limit(inquiry_code)
         if not allowed:
             session_manager.delete(session_id)
+            analytics.schedule_track_event("login_blocked_limit")
             raise HTTPException(status_code=429, detail=limit_msg)
 
     # 累計使用次數
     new_count = record_inquiry_usage(inquiry_code)
+    _extra_login_metrics = ["vip_login_ok"] if svc.is_vip else None
+    _extra_login_uniques = (
+        [("vip_user", inquiry_code), ("vip_code", svc.vip_code)]
+        if (svc.is_vip and svc.vip_code)
+        else ([("vip_user", inquiry_code)] if svc.is_vip else None)
+    )
+    analytics.schedule_track_event(
+        "login_ok",
+        bucket="login",
+        actor_raw=inquiry_code,
+        extra_metrics=_extra_login_metrics,
+        extra_uniques=_extra_login_uniques,
+    )
 
     return {
         "status": "success",
@@ -638,6 +728,7 @@ async def patch_save(updates: SavePatchRequest, x_session_token: str = Header(..
         response["unlock_failed_count"] = len(failed)
         # 清除避免殘留
         svc._last_unlock_results = None
+    analytics.schedule_track_event("patch_ok")
     return response
 
 @app.get("/save/diagnose")
@@ -652,6 +743,7 @@ async def diagnose_save(x_session_token: str = Header(...)):
         raise HTTPException(status_code=404, detail="存檔未載入，請先登入。")
     try:
         report = scanner.run_diagnosis(svc.current_save)
+        analytics.schedule_track_event("diagnose_vip" if svc.is_vip else "diagnose_free")
         return {"status": "success", "report": report}
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"診斷失敗 (可能是存檔格式異常或資料不齊全)：{str(e)}")
@@ -660,9 +752,18 @@ async def diagnose_save(x_session_token: str = Header(...)):
 async def upload_save(x_session_token: str = Header(...)):
     svc = get_service_or_404(x_session_token)
     check_maintenance_or_raise(svc.is_vip)
+    inquiry_code = getattr(svc.current_save, "inquiry_code", "") or ""
+    is_vip = bool(svc.is_vip)
     result, message = await svc.upload()
     if not result:
         raise HTTPException(status_code=400, detail=message)
+    analytics.schedule_track_event(
+        "upload_ok",
+        bucket="upload",
+        actor_raw=inquiry_code or result.get("transfer_code", ""),
+        extra_metrics=["vip_upload_ok"] if is_vip else None,
+        extra_uniques=[("vip_user", inquiry_code)] if (is_vip and inquiry_code) else None,
+    )
     # 上傳成功後清除 session（一次性使用）
     session_manager.delete(x_session_token)
     return {
@@ -864,8 +965,26 @@ async def verify_vip_code_api(req: VipVerifyRequest, request: Request):
     from bc_editor_web import vip_manager
     ok, msg, info = vip_manager.validate_vip_code(req.vip_code, consume=False)
     if not ok:
+        analytics.schedule_track_event("vip_verify_fail")
         raise HTTPException(status_code=400, detail=msg)
+    analytics.schedule_track_event("vip_verify_ok")
     return {"status": "success", "message": msg, "vip": info}
+
+@app.post("/api/analytics/event")
+async def track_client_analytics_event(req: AnalyticsEventRequest, request: Request):
+    client_ip = get_client_ip(request)
+    if not login_limiter.is_allowed(client_ip):
+        return {"status": "ignored"}
+    event_key = analytics.ALLOWED_CLIENT_EVENTS.get((req.event or "").strip())
+    if not event_key:
+        raise HTTPException(status_code=400, detail="Unsupported analytics event")
+    analytics.schedule_track_event(event_key)
+    return {"status": "ok"}
+
+@app.get("/admin/analytics", dependencies=[Depends(verify_admin_password)])
+async def admin_get_analytics(days: int = 7):
+    data = analytics.get_analytics_summary(days=days)
+    return {"status": "success", "analytics": data}
 
 @app.get("/admin/vip/codes", dependencies=[Depends(verify_admin_password)])
 async def admin_list_vip_codes():

@@ -218,8 +218,20 @@ document.addEventListener('DOMContentLoaded', () => {
         }
     }
 
+    function trackAnalyticsEvent(eventName) {
+        try {
+            fetch('/api/analytics/event', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ event: eventName }),
+                keepalive: true,
+            }).catch(() => {});
+        } catch (_) {}
+    }
+
     function openVipModal(focusInput = false) {
         if (!vipUpgradeModal) return;
+        trackAnalyticsEvent('vip_modal_open');
         if (btnVipIgLink && cachedSystemStatus && cachedSystemStatus.vip_ig_url) {
             btnVipIgLink.href = cachedSystemStatus.vip_ig_url;
         }
@@ -301,6 +313,9 @@ document.addEventListener('DOMContentLoaded', () => {
 
     if (headerVipBtn) headerVipBtn.addEventListener('click', () => openVipModal(false));
     if (btnOpenVipFromBanner) btnOpenVipFromBanner.addEventListener('click', () => openVipModal(false));
+    if (btnVipIgLink) btnVipIgLink.addEventListener('click', () => trackAnalyticsEvent('vip_click_ig'));
+    const btnVipLineLinkEl = document.getElementById('btnVipLineLink');
+    if (btnVipLineLinkEl) btnVipLineLinkEl.addEventListener('click', () => trackAnalyticsEvent('vip_click_line'));
     if (btnCloseVipModal) btnCloseVipModal.addEventListener('click', closeVipModal);
     if (vipUpgradeModal) {
         vipUpgradeModal.addEventListener('click', (e) => {
@@ -2001,11 +2016,13 @@ document.addEventListener('DOMContentLoaded', () => {
     const tabBtnNews = document.getElementById('tabBtnNews');
     const tabBtnSystemSettings = document.getElementById('tabBtnSystemSettings');
     const tabBtnVip = document.getElementById('tabBtnVip');
+    const tabBtnAnalytics = document.getElementById('tabBtnAnalytics');
     const adminHistoryView = document.getElementById('admin-history-view');
     const adminCarouselView = document.getElementById('admin-carousel-view');
     const adminNewsView = document.getElementById('admin-news-view');
     const adminSettingsView = document.getElementById('admin-settings-view');
     const adminVipView = document.getElementById('admin-vip-view');
+    const adminAnalyticsView = document.getElementById('admin-analytics-view');
     const carouselSlidesEditor = document.getElementById('carousel-slides-editor');
     const btnAddCarouselSlide = document.getElementById('btnAddCarouselSlide');
     const btnResetCarousel = document.getElementById('btnResetCarousel');
@@ -2021,12 +2038,14 @@ document.addEventListener('DOMContentLoaded', () => {
         if (tabBtnNews) tabBtnNews.classList.toggle('active', activeTab === 'news');
         if (tabBtnSystemSettings) tabBtnSystemSettings.classList.toggle('active', activeTab === 'settings');
         if (tabBtnVip) tabBtnVip.classList.toggle('active', activeTab === 'vip');
+        if (tabBtnAnalytics) tabBtnAnalytics.classList.toggle('active', activeTab === 'analytics');
 
         if (adminHistoryView) adminHistoryView.classList.toggle('hidden', activeTab !== 'history');
         if (adminCarouselView) adminCarouselView.classList.toggle('hidden', activeTab !== 'carousel');
         if (adminNewsView) adminNewsView.classList.toggle('hidden', activeTab !== 'news');
         if (adminSettingsView) adminSettingsView.classList.toggle('hidden', activeTab !== 'settings');
         if (adminVipView) adminVipView.classList.toggle('hidden', activeTab !== 'vip');
+        if (adminAnalyticsView) adminAnalyticsView.classList.toggle('hidden', activeTab !== 'analytics');
     }
 
     if (tabBtnHistory) {
@@ -2059,6 +2078,171 @@ document.addEventListener('DOMContentLoaded', () => {
             loadAdminVipCodes();
         });
     }
+
+    // --- 後台流量與轉換統計（純手寫輕量 SVG/HTML） ---
+    let analyticsCurrentDays = 7;
+    let analyticsCurrentMetric = 'uv';
+    let analyticsCachedData = null;
+
+    const ANALYTICS_METRIC_META = {
+        uv: { label: 'UV 訪客', color: '#2563EB' },
+        pv: { label: 'PV 瀏覽', color: '#0EA5E9' },
+        logins: { label: '登入人數', color: '#10B981' },
+        uploads: { label: '實際修改人數', color: '#F59E0B' },
+        vip_users: { label: 'VIP 使用人數', color: '#EC4899' },
+    };
+
+    function renderAnalyticsSvgChart(series, metricKey) {
+        const container = document.getElementById('analyticsChartContainer');
+        if (!container) return;
+        if (!Array.isArray(series) || series.length === 0) {
+            container.innerHTML = '<div style="text-align:center;color:var(--muted);padding:28px 0;">尚無統計資料</div>';
+            return;
+        }
+        const meta = ANALYTICS_METRIC_META[metricKey] || ANALYTICS_METRIC_META.uv;
+        const values = series.map(d => Number(d[metricKey] || 0));
+        const maxVal = Math.max(1, ...values);
+
+        const W = 680;
+        const H = 220;
+        const padL = 38;
+        const padR = 16;
+        const padT = 18;
+        const padB = 34;
+        const plotW = W - padL - padR;
+        const plotH = H - padT - padB;
+        const n = series.length;
+        const stepX = plotW / Math.max(1, n);
+        const barW = Math.min(34, Math.max(6, stepX * 0.62));
+        const labelEvery = n > 14 ? Math.ceil(n / 10) : 1;
+
+        let gridSvg = '';
+        for (let i = 0; i <= 4; i++) {
+            const val = Math.round((maxVal * i) / 4);
+            const y = padT + plotH - (plotH * i) / 4;
+            gridSvg += `<line x1="${padL}" y1="${y.toFixed(1)}" x2="${W - padR}" y2="${y.toFixed(1)}" stroke="#E2E8F0" stroke-width="1" />`;
+            gridSvg += `<text x="${padL - 6}" y="${(y + 4).toFixed(1)}" text-anchor="end" font-size="10.5" fill="#64748B">${val}</text>`;
+        }
+
+        let barsSvg = '';
+        let linePoints = [];
+        series.forEach((d, idx) => {
+            const v = Number(d[metricKey] || 0);
+            const cx = padL + stepX * idx + stepX / 2;
+            const h = (v / maxVal) * plotH;
+            const y = padT + plotH - h;
+            const x = cx - barW / 2;
+            linePoints.push(`${cx.toFixed(1)},${y.toFixed(1)}`);
+
+            barsSvg += `<rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${barW.toFixed(1)}" height="${Math.max(0, h).toFixed(1)}" rx="3" fill="${meta.color}" opacity="0.22"><title>${escapeHtml(d.date)}｜${meta.label}: ${v}</title></rect>`;
+            barsSvg += `<circle cx="${cx.toFixed(1)}" cy="${y.toFixed(1)}" r="3.5" fill="${meta.color}"><title>${escapeHtml(d.date)}｜${meta.label}: ${v}</title></circle>`;
+            if (n <= 10 && v > 0) {
+                barsSvg += `<text x="${cx.toFixed(1)}" y="${Math.max(11, y - 6).toFixed(1)}" text-anchor="middle" font-size="10.5" font-weight="700" fill="${meta.color}">${v}</text>`;
+            }
+            if (idx % labelEvery === 0 || idx === n - 1) {
+                barsSvg += `<text x="${cx.toFixed(1)}" y="${H - 12}" text-anchor="middle" font-size="10.5" fill="#64748B">${escapeHtml(d.label || d.date.slice(5))}</text>`;
+            }
+        });
+
+        const polyline = n > 1
+            ? `<polyline fill="none" stroke="${meta.color}" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round" points="${linePoints.join(' ')}" />`
+            : '';
+
+        container.innerHTML = `<svg viewBox="0 0 ${W} ${H}" style="width:100%;max-width:100%;height:auto;display:block;" role="img" aria-label="${meta.label} 趨勢圖">${gridSvg}${barsSvg}${polyline}</svg>`;
+    }
+
+    function renderAnalyticsBars(containerId, items, colorHex, showRate) {
+        const el = document.getElementById(containerId);
+        if (!el) return;
+        if (!Array.isArray(items) || items.length === 0) {
+            el.innerHTML = '<div style="color:var(--muted);font-size:12.5px;">尚無資料</div>';
+            return;
+        }
+        const maxCnt = Math.max(1, ...items.map(i => Number(i.count || 0)));
+        el.innerHTML = items.map(item => {
+            const cnt = Number(item.count || 0);
+            const widthPct = cnt > 0 ? Math.max(4, Math.round((cnt / maxCnt) * 100)) : 0;
+            const tail = showRate
+                ? `${cnt} (${Number(item.rate_from_prev || 0).toFixed(1)}%)`
+                : `${cnt} (${Number(item.share || 0).toFixed(1)}%)`;
+            return `<div class="analytics-bar-row">
+                <div class="analytics-bar-head"><span>${escapeHtml(item.label || '')}</span><span>${tail}</span></div>
+                <div class="analytics-bar-track"><div class="analytics-bar-fill" style="width:${widthPct}%;background:${colorHex};"></div></div>
+            </div>`;
+        }).join('');
+    }
+
+    function renderAdminAnalytics(data) {
+        analyticsCachedData = data;
+        const k = data.kpis || {};
+        const setTxt = (id, txt) => { const el = document.getElementById(id); if (el) el.textContent = txt; };
+
+        setTxt('analyticsDateRangeText', `統計區間：${data.start_date} ～ ${data.end_date}（台灣時間 UTC+8）`);
+        setTxt('kpiUv', `${k.total_uv ?? 0}`);
+        setTxt('kpiPvSub', `瀏覽總次數 (PV)：${k.total_pv ?? 0}`);
+        setTxt('kpiLoginUsers', `${k.unique_logins ?? 0}`);
+        setTxt('kpiLoginSub', `登入總次數：${k.login_count ?? 0}`);
+        setTxt('kpiUploadUsers', `${k.unique_uploads ?? 0}`);
+        setTxt('kpiUploadSub', `修改總次數：${k.upload_count ?? 0}`);
+        setTxt('kpiVipUsers', `${k.unique_vip_users ?? 0}`);
+        setTxt('kpiVipSub', `VIP 序號數：${k.unique_vip_codes ?? 0}｜上傳佔比：${k.vip_upload_share ?? 0}%`);
+        setTxt('kpiBlockedLimit', `${k.blocked_limit ?? 0}`);
+        setTxt('kpiBlockedSub', `維護擋下：${k.blocked_maint ?? 0}｜登入失敗：${k.login_fail ?? 0}`);
+        setTxt('kpiVipClicks', `${k.vip_total_clicks ?? 0}`);
+        setTxt('kpiVipClicksSub', `IG：${k.vip_click_ig ?? 0}｜LINE：${k.vip_click_line ?? 0}`);
+
+        renderAnalyticsSvgChart(data.daily_series || [], analyticsCurrentMetric);
+        renderAnalyticsBars('analyticsFunnelContainer', data.funnel || [], '#F59E0B', true);
+        renderAnalyticsBars('analyticsPagesContainer', data.pages || [], '#2563EB', false);
+    }
+
+    async function loadAdminAnalytics(days = analyticsCurrentDays) {
+        analyticsCurrentDays = Number(days) || 7;
+        const chartEl = document.getElementById('analyticsChartContainer');
+        if (chartEl) chartEl.innerHTML = '<div style="text-align:center;color:var(--muted);padding:28px 0;">載入統計資料中...</div>';
+        try {
+            const resp = await fetch(`/admin/analytics?days=${encodeURIComponent(analyticsCurrentDays)}`, {
+                headers: { 'X-Admin-Password': adminPassword }
+            });
+            if (!resp.ok) {
+                throw new Error(`HTTP ${resp.status}`);
+            }
+            const json = await resp.json();
+            if (json && json.analytics) {
+                renderAdminAnalytics(json.analytics);
+            }
+        } catch (err) {
+            if (chartEl) chartEl.innerHTML = `<div style="text-align:center;color:#DC2626;padding:24px 0;">載入失敗：${escapeHtml(err.message)}</div>`;
+        }
+    }
+
+    if (tabBtnAnalytics) {
+        tabBtnAnalytics.addEventListener('click', () => {
+            switchAdminTab('analytics');
+            loadAdminAnalytics(analyticsCurrentDays);
+        });
+    }
+    const btnRefreshAnalytics = document.getElementById('btnRefreshAnalytics');
+    if (btnRefreshAnalytics) {
+        btnRefreshAnalytics.addEventListener('click', () => loadAdminAnalytics(analyticsCurrentDays));
+    }
+    document.querySelectorAll('.analytics-range-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+            document.querySelectorAll('.analytics-range-btn').forEach(b => b.classList.remove('active'));
+            btn.classList.add('active');
+            loadAdminAnalytics(Number(btn.dataset.days) || 7);
+        });
+    });
+    document.querySelectorAll('.analytics-metric-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+            document.querySelectorAll('.analytics-metric-btn').forEach(b => b.classList.remove('active'));
+            btn.classList.add('active');
+            analyticsCurrentMetric = btn.dataset.metric || 'uv';
+            if (analyticsCachedData) {
+                renderAnalyticsSvgChart(analyticsCachedData.daily_series || [], analyticsCurrentMetric);
+            }
+        });
+    });
 
     async function loadAdminCarousel() {
         if (!carouselSlidesEditor) return;
@@ -3202,6 +3386,7 @@ document.addEventListener('DOMContentLoaded', () => {
         if (!navDrawerMenu) return;
         navDrawerMenu.classList.add('open');
         navDrawerMenu.setAttribute('aria-hidden', 'false');
+        navDrawerMenu.removeAttribute('inert');
         if (navDrawerOverlay) navDrawerOverlay.classList.remove('hidden');
         if (navToggleBtn) navToggleBtn.setAttribute('aria-expanded', 'true');
         document.body.style.overflow = 'hidden';
@@ -3211,6 +3396,7 @@ document.addEventListener('DOMContentLoaded', () => {
         if (!navDrawerMenu) return;
         navDrawerMenu.classList.remove('open');
         navDrawerMenu.setAttribute('aria-hidden', 'true');
+        navDrawerMenu.setAttribute('inert', '');
         if (navDrawerOverlay) navDrawerOverlay.classList.add('hidden');
         if (navToggleBtn) navToggleBtn.setAttribute('aria-expanded', 'false');
         document.body.style.overflow = '';

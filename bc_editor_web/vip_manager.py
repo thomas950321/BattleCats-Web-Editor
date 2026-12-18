@@ -8,68 +8,7 @@ from typing import Any, Dict, List, Optional, Tuple
 from bc_editor_web import database
 
 VIP_CONFIG_KEY = "vip_licenses"
-VIP_AUTO_DELETE_GRACE_DAYS = 2
 _vip_lock = threading.Lock()
-
-
-def _is_exhausted(rec: Dict[str, Any]) -> bool:
-    max_total = int(rec.get("max_total_uses") or 0)
-    total_used = int(rec.get("total_used") or 0)
-    return max_total > 0 and total_used >= max_total
-
-
-def _cleanup_licenses_inplace(
-    licenses: Dict[str, Dict[str, Any]],
-    now: float,
-    grace_days: int = VIP_AUTO_DELETE_GRACE_DAYS,
-) -> Tuple[int, bool]:
-    """
-    就地檢查並清理 VIP 序號：
-    - 已過期滿 grace_days 天 → 刪除
-    - 額度已用完滿 grace_days 天 → 刪除
-    - 額度已用完但舊資料尚未記錄 exhausted_at → 先補上 exhausted_at = now，保留完整緩衝期
-    回傳：(刪除數量, 是否有變更需要寫回資料庫)
-    """
-    grace_seconds = max(0, int(grace_days)) * 86400
-    to_delete: List[str] = []
-    dirty = False
-
-    for code, rec in licenses.items():
-        if not isinstance(rec, dict):
-            continue
-        expires_at = float(rec.get("expires_at") or 0)
-        if expires_at > 0 and now >= expires_at + grace_seconds:
-            to_delete.append(code)
-            continue
-
-        if _is_exhausted(rec):
-            exhausted_at = float(rec.get("exhausted_at") or 0)
-            if exhausted_at <= 0:
-                rec["exhausted_at"] = now
-                dirty = True
-            elif now >= exhausted_at + grace_seconds:
-                to_delete.append(code)
-
-    for code in to_delete:
-        del licenses[code]
-        dirty = True
-
-    return len(to_delete), dirty
-
-
-def purge_expired_vip_codes(
-    grace_days: int = VIP_AUTO_DELETE_GRACE_DAYS,
-    now: Optional[float] = None,
-) -> int:
-    """掃描並自動刪除過期或額度用完已滿 grace_days 天的 VIP 序號。"""
-    ts = time.time() if now is None else float(now)
-    with _vip_lock:
-        licenses = _load_all_licenses(use_cache=False)
-        deleted_count, dirty = _cleanup_licenses_inplace(licenses, ts, grace_days=grace_days)
-        if dirty:
-            if not _save_all_licenses(licenses):
-                raise RuntimeError("自動清理 VIP 序號寫回資料庫失敗")
-        return deleted_count
 
 
 def _load_all_licenses(use_cache: bool = True) -> Dict[str, Dict[str, Any]]:
@@ -131,22 +70,17 @@ def generate_vip_code(
 
 
 def list_vip_codes() -> List[Dict[str, Any]]:
-    """列出所有 VIP 序號（依建立時間新到舊排序），並自動清理過期／用完滿兩天的序號。"""
+    """列出所有 VIP 序號（依建立時間新到舊排序）。"""
+    licenses = _load_all_licenses()
     now = time.time()
-    with _vip_lock:
-        licenses = _load_all_licenses(use_cache=False)
-        _, dirty = _cleanup_licenses_inplace(licenses, now, grace_days=VIP_AUTO_DELETE_GRACE_DAYS)
-        if dirty:
-            _save_all_licenses(licenses)
-        snapshot = {k: dict(v) for k, v in licenses.items() if isinstance(v, dict)}
-
     result: List[Dict[str, Any]] = []
-    for code, rec in snapshot.items():
+    for code, rec in licenses.items():
+        if not isinstance(rec, dict):
+            continue
         item = dict(rec)
         item.setdefault("code", code)
         expires_at = float(item.get("expires_at") or 0)
         item["is_expired"] = (expires_at > 0 and now > expires_at)
-        item["is_exhausted"] = _is_exhausted(item)
         raw_bound = item.get("bound_inquiries") or []
         item["bound_inquiries_masked"] = [
             (str(c)[:4] + "****") if len(str(c)) >= 4 else "****"
@@ -270,8 +204,6 @@ def validate_vip_code(
 
         if consume:
             rec["total_used"] = total_used + 1
-            if _is_exhausted(rec) and float(rec.get("exhausted_at") or 0) <= 0:
-                rec["exhausted_at"] = now
             dirty = True
 
         if dirty:
